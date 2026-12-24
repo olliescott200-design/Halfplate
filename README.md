@@ -2,7 +2,7 @@
 
 Find Melbourne restaurants with half serves, lunch sizes and high-protein small meals at fair prices. Built for people on GLP-1 medications (Ozempic, Wegovy, Mounjaro).
 
-**Preview build:** every restaurant in `data.js` is fictional sample data.
+Listings in `data.js` are real venues, each linked to its source. Approved submissions are added from the database.
 
 ## Pages
 
@@ -21,11 +21,17 @@ Find Melbourne restaurants with half serves, lunch sizes and high-protein small 
 - `index.html`: header, footer, page shell
 - `styles.css`: all styles
 - `data.js`: restaurants and specials. Edit this to add real venues
-- `app.js`: routing, search, filters, map, reviews
+- `app.js`: routing, search, filters, map, reviews, submissions, admin page
+- `config.js`: your Supabase details (see SETUP.md)
+- `supabase-setup.sql`: database setup to run once in Supabase
 
 No build step. Uses Leaflet for the map, CARTO/OpenStreetMap map tiles, and Google Fonts.
 
 Reviews and "Add a place" submissions are saved in the visitor's browser only, until there's a backend.
+
+## Submissions and admin
+
+People can send in places through **Add a place**. Nothing appears until you approve it at `#/admin`. To switch this on, follow **SETUP.md** (Supabase, free, about 15 minutes). Until then, the form works but submissions are only saved in the visitor's browser.
 
 ## Run locally
 

@@ -6,7 +6,7 @@
 const $ = (s, el=document) => el.querySelector(s);
 const $$ = (s, el=document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const money = n => "$" + n;
+const money = n => n == null ? null : "$" + (Number.isInteger(n) ? n : n.toFixed(2));
 const byId = Object.fromEntries(VENUES.map(v => [v.id, v]));
 const store = {
   get(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch(e){ return d; } },
@@ -14,27 +14,31 @@ const store = {
 };
 const img = (src, w, alt="") => src ? `<img src="${src}&w=${w}" srcset="${src}&w=${w} 1x, ${src}&w=${w*2} 2x" alt="${esc(alt)}" loading="lazy">` : "";
 
-const OFFERS = { half:"Half serves", lunch:"Lunch sizes", entree:"Entrée as a main", kids:"Kids' menu for adults", fair:"Fair price for smaller sizes", box:"Takeaway boxes" };
-const DIETS = { gf:"Gluten-free", veg:"Vegetarian", df:"Dairy-free" };
-const FILTERS = [["half","Half serves"],["lunch","Lunch sizes"],["entree","Entrée as a main"],["kids","Kids' menu OK"],["fair","Fair price"],["cheap","Under $15"],["protein","25 g+ protein"],["gf","Gluten-free"],["veg","Vegetarian"],["df","Dairy-free"]];
-const SORTS = [["rating","Top rated"],["price","Cheapest"],["protein","Most protein"],["reviews","Most reviewed"]];
+const OFFERS = { half:"Half or small serves", each:"Sold by the piece", lunch:"Lunch-size or lunch menu", deal:"Day or time special" };
+const FILTERS = [["half","Half or small serves"],["each","By the piece"],["lunch","Lunch menu"],["deal","Specials"],["cheap","Under $15"],["priced","Price listed"]];
+const TYPES = ["Pub","Indian","Vietnamese","Mexican","Burgers","Bar","Club bistro","Indian vegetarian"];
+const SORTS = [["price","Cheapest"],["name","A–Z"],["suburb","Suburb"]];
 
-const avg = v => (v.rating.portion + v.rating.value + v.rating.nutrition + v.rating.staff) / 4;
-const cheapest = v => v.meals.reduce((a,b) => b.price < a.price ? b : a);
-const dollars = n => "$".repeat(n);
-const RANKED = [...VENUES].sort((a,b) => avg(b) - avg(a));
-const rank = v => RANKED.indexOf(v) + 1;
-// Rating bubbles: 5 circles, filled in halves
+// No ratings yet: they come from diners. Reviews saved on this device count.
+const reviewsFor = id => (store.get("hp_reviews", {})[id]) || [];
+const score = v => { const r = reviewsFor(v.id); return r.length ? r.reduce((a,b) => a + b.stars, 0) / r.length : null; };
+const priced = v => { const p = v.meals.filter(m => m.price != null && !m.side); return p.length ? p : v.meals.filter(m => m.price != null); };
+const cheapest = v => { const p = priced(v); return p.length ? p.reduce((a,b) => b.price < a.price ? b : a) : v.meals[0]; };
+const fromPrice = v => { const p = priced(v); return p.length ? Math.min(...p.map(m => m.price)) : null; };
+const priceText = m => m.price != null ? money(m.price) : "Price to confirm";
+const srcLink = v => v.source.url ? `<a href="${esc(v.source.url)}" target="_blank" rel="noopener">${esc(v.source.label)}</a>` : esc(v.source.label);
+const where = v => v.street ? `${v.street}, ${v.suburb}` : v.suburb;
 const bubbles = s => {
-  const r = Math.round(s * 2) / 2;
-  let h = "";
+  const r = Math.round(s * 2) / 2; let h = "";
   for (let i = 1; i <= 5; i++) {
-    const fill = r >= i ? 1 : r >= i - .5 ? .5 : 0;
-    h += `<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/>${fill === 1 ? '<circle cx="7" cy="7" r="4.3" fill="currentColor"/>' : fill ? '<path d="M7 2.7a4.3 4.3 0 0 0 0 8.6z" fill="currentColor"/>' : ""}</svg>`;
+    const f = r >= i ? 1 : r >= i - .5 ? .5 : 0;
+    h += `<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/>${f === 1 ? '<circle cx="7" cy="7" r="4.3" fill="currentColor"/>' : f ? '<path d="M7 2.7a4.3 4.3 0 0 0 0 8.6z" fill="currentColor"/>' : ""}</svg>`;
   }
   return `<span class="bub" role="img" aria-label="${s.toFixed(1)} out of 5">${h}</span>`;
 };
-const rating = (v, long) => `<span class="rate">${bubbles(avg(v))} <b class="num">${avg(v).toFixed(1)}</b> <span class="num">${v.ratingCount} ${long ? "diner ratings" : "ratings"}</span></span>`;
+const rating = v => { const s = score(v), n = reviewsFor(v.id).length;
+  return s != null ? `<span class="rate">${bubbles(s)} <b class="num">${s.toFixed(1)}</b> <span class="num">${n} ${n === 1 ? "rating" : "ratings"}</span></span>` : `<span class="rate">Not rated yet</span>`; };
+const mealLine = m => `${esc(m.name)}${m.note ? `, ${esc(m.note.toLowerCase())}` : ""}${m.when ? ` (${esc(m.when)})` : ""}`;
 
 /* ---------- routing ---------- */
 function parse(){
@@ -46,7 +50,7 @@ function parse(){
 let current = null;
 function route(){
   const r = parse();
-  const pages = { home, explore, place, lists, list, specials, add, business, how };
+  const pages = { home, explore, place, lists, list, specials, add, business, how, admin };
   document.body.classList.toggle("explore-page", r.page === "explore");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === r.page || (r.page === "list" && a.dataset.nav === "lists") || (r.page === "place" && a.dataset.nav === "explore")));
   $("#nav").classList.remove("open"); $("#menuBtn").setAttribute("aria-expanded", "false");
@@ -59,8 +63,9 @@ const exploreLink = p => {
   const sp = new URLSearchParams();
   if (p.q) sp.set("q", p.q);
   if (p.near) sp.set("near", p.near);
+  if (p.type) sp.set("type", p.type);
   if (p.f && p.f.length) sp.set("f", p.f.join(","));
-  if (p.sort && p.sort !== "rating") sp.set("sort", p.sort);
+  if (p.sort && p.sort !== "price") sp.set("sort", p.sort);
   const s = sp.toString();
   return "#/explore" + (s ? "?" + s : "");
 };
@@ -70,23 +75,22 @@ const setTitle = t => document.title = t ? `${t} – Halfplate` : "Halfplate –
 const card = v => {
   const m = cheapest(v);
   return `<a class="card" href="#/place/${v.id}">
-    <div class="ph">${img(v.photo, 480, "")}${v.example ? `<span class="example">Example</span>` : ""}</div>
-    <span class="kicker">${v.suburb} · ${esc(v.cuisine)}</span>
+    <div class="ph">${img(v.photo, 480, "")}</div>
+    <span class="kicker">${esc(v.suburb)} · ${esc(v.cuisine)}</span>
     <h3>${esc(v.name)}</h3>
-    <p>${esc(m.name)}, ${esc(m.note.toLowerCase())}. ${money(m.price)} for ${m.protein} g of protein.</p>
-    ${rating(v)}
+    <p>${mealLine(m)}. <b>${priceText(m)}</b>${m.full ? ` <span class="was">(full ${money(m.full)})</span>` : ""}</p>
   </a>`;
 };
 const listCard = l => {
   const n = VENUES.filter(l.pick).length;
   return `<a class="list-card" href="#/list/${l.id}"><div class="ph">${img(l.photo, 640)}</div>
-    <span class="kicker">${esc(l.kicker)}</span><h3>${esc(l.title)}</h3><p>${esc(l.dek)} <span class="num">${n} places.</span></p></a>`;
+    <span class="kicker">${esc(l.kicker)}</span><h3>${esc(l.title)}</h3><p>${esc(l.dek)} <span class="num">${n} ${n === 1 ? "place" : "places"}.</span></p></a>`;
 };
 
 /* ---------- home ---------- */
 function home(){
   setTitle("");
-  const top = RANKED.slice(0, 8);
+  const feature = ["town-hall-hotel-north-melbourne","curry-vault","saigon-square","gertrude-hotel","jai-ho-richmond","taquito-carlton","altona-sports-club","namaste-melbourne"].map(id => byId[id]).filter(Boolean);
   const counts = Object.fromEntries(SUBURBS.map(s => [s, VENUES.filter(v => v.suburb === s).length]));
   $("#app").innerHTML = `
   <div class="shell">
@@ -95,37 +99,37 @@ function home(){
         <div class="ph">${img(SITE_PHOTOS.hero, 1100, "Diners at outdoor tables on a city street at night")}</div>
         <span class="kicker">The guide</span>
         <h1>Eat less, <span class="hl">pay less.</span> Melbourne's best small meals.</h1>
-        <p class="dek">Half serves, lunch sizes and entrées that work as a main. Where to find them, what to ask for, and what it'll cost.</p>
+        <p class="dek">Half parmas, small pho, tacos by the each and half tandoori. Where to find them, what to ask for, and what it'll cost.</p>
       </a>
       <aside class="lead-side">
         <span class="kicker">The lists</span>
-        ${LISTS.map(l => `<a class="side-item" href="#/list/${l.id}"><div><span class="kicker mute">${esc(l.kicker)}</span><h3>${esc(l.title)}</h3></div>${img(l.photo, 192)}</a>`).join("")}
-        <div class="side-cta"><h3>Found a good half serve?</h3><p>Tell us where. Every listing on Halfplate comes from diners.</p><a class="btn dark sm" href="#/add">Add a place</a></div>
+        ${LISTS.slice(0,3).map(l => `<a class="side-item" href="#/list/${l.id}"><div><span class="kicker mute">${esc(l.kicker)}</span><h3>${esc(l.title)}</h3></div>${img(l.photo, 192)}</a>`).join("")}
+        <div class="side-cta"><h3>Found a good half serve?</h3><p>Tell us where, what you ordered and what it cost.</p><a class="btn dark sm" href="#/add">Add a place</a></div>
       </aside>
     </section>
 
     <section class="find">
       <form id="find" role="search">
         <label class="t" for="fq">Find a small meal</label>
-        <input id="fq" name="q" placeholder="Pho, dumplings, a suburb…">
+        <input id="fq" name="q" placeholder="Parma, pho, tacos, a suburb…">
         <select name="near" aria-label="Suburb"><option value="">All of Melbourne</option>${SUBURBS.map(s => `<option>${s}</option>`).join("")}</select>
         <button type="submit">Search</button>
       </form>
-      <div class="quick"><span>Popular:</span><a href="${exploreLink({ f:["half"] })}">Half serves</a><a href="${exploreLink({ f:["cheap"] })}">Under $15</a><a href="${exploreLink({ f:["protein"] })}">25 g+ protein</a><a href="${exploreLink({ f:["kids"] })}">Kids' menu OK</a><a href="${exploreLink({ f:["gf"] })}">Gluten-free</a></div>
+      <div class="quick"><span>Popular:</span><a href="${exploreLink({ f:["half"] })}">Half serves</a><a href="${exploreLink({ f:["each"] })}">By the piece</a><a href="${exploreLink({ f:["cheap"] })}">Under $15</a><a href="${exploreLink({ type:"Pub" })}">Pubs</a><a href="${exploreLink({ type:"Indian" })}">Indian</a></div>
     </section>
 
     <section class="block">
-      <div class="sec-head"><h2>Top rated right now</h2><a href="#/explore">See them on the map →</a></div>
-      <div class="grid4">${top.map(card).join("")}</div>
+      <div class="sec-head"><h2>Small meals worth knowing</h2><a href="#/explore">All ${VENUES.length} on the map →</a></div>
+      <div class="grid4">${feature.map(card).join("")}</div>
     </section>
 
     <section class="block">
       <div class="sec-head"><h2>By suburb</h2></div>
-      <div class="suburbs">${SUBURBS.map(s => `<a href="${exploreLink({ near:s })}"><b>${s}</b><span class="num">${counts[s]} ${counts[s] === 1 ? "place" : "places"}</span></a>`).join("")}</div>
+      <div class="suburbs">${SUBURBS.filter(s => counts[s]).map(s => `<a href="${exploreLink({ near:s })}"><b>${s}</b><span class="num">${counts[s]} ${counts[s] === 1 ? "place" : "places"}</span></a>`).join("")}</div>
     </section>
 
     <section class="contrib">
-      <div><h2>Know where to get half a parma?</h2><p>Halfplate is built by people who eat less. Add a place, a dish and what you paid. It takes a minute.</p></div>
+      <div><h2>Know where to get half a parma?</h2><p>Every listing starts from a menu or a tip, and gets better when diners add what they ordered and paid. It takes a minute.</p></div>
       <a class="btn dark" href="#/add">Add a place</a>
     </section>
   </div>`;
@@ -137,25 +141,25 @@ function home(){
 }
 
 /* ---------- explore (list + map) ---------- */
-const mealOK = (m, f) => !(f.has("cheap") && m.price >= 15) && !(f.has("protein") && m.protein < 25);
-function results(q, near, f, sort){
+const mealOK = (m, f) => !(f.has("cheap") && !(m.price != null && m.price < 15)) && !(f.has("priced") && m.price == null);
+function results(q, near, type, f, sort){
   const ql = q.toLowerCase();
   const out = VENUES.filter(v => {
     if (near && v.suburb !== near) return false;
-    if (ql && ![v.name, v.cuisine, v.suburb, v.street, ...v.meals.map(m => m.name)].join(" ").toLowerCase().includes(ql)) return false;
+    if (type && !v.cuisine.startsWith(type)) return false;
+    if (ql && ![v.name, v.cuisine, v.suburb, v.street || "", ...v.meals.map(m => m.name)].join(" ").toLowerCase().includes(ql)) return false;
     for (const k of Object.keys(OFFERS)) if (f.has(k) && !v.features[k]) return false;
-    for (const d of Object.keys(DIETS)) if (f.has(d) && !v.diet.includes(d)) return false;
     return v.meals.some(m => mealOK(m, f));
   }).map(v => {
-    const ms = v.meals.filter(m => mealOK(m, f));
-    return { v, m: sort === "protein" ? ms.reduce((a,b) => b.protein > a.protein ? b : a) : ms.reduce((a,b) => b.price < a.price ? b : a) };
+    const ms0 = v.meals.filter(m => mealOK(m, f)), ms = ms0.some(m => !m.side) ? ms0.filter(m => !m.side) : ms0, p = ms.filter(m => m.price != null);
+    return { v, m: p.length ? p.reduce((a,b) => b.price < a.price ? b : a) : ms[0] };
   });
-  const key = { rating: x => -avg(x.v), reviews: x => -x.v.ratingCount, price: x => x.m.price, protein: x => -x.m.protein }[sort];
-  return out.sort((a,b) => key(a) - key(b));
+  const cmp = { price: (a,b) => (a.m.price ?? 999) - (b.m.price ?? 999), name: (a,b) => a.v.name.localeCompare(b.v.name), suburb: (a,b) => a.v.suburb.localeCompare(b.v.suburb) || a.v.name.localeCompare(b.v.name) }[sort];
+  return out.sort(cmp);
 }
 let map = null, layer = null, pins = {};
 function explore(r){
-  const q = r.params.get("q") || "", near = r.params.get("near") || "", sort = r.params.get("sort") || "rating";
+  const q = r.params.get("q") || "", near = r.params.get("near") || "", type = r.params.get("type") || "", sort = r.params.get("sort") || "price";
   const f = new Set((r.params.get("f") || "").split(",").filter(Boolean));
   if (!$("#explore")) {
     $("#app").innerHTML = `
@@ -163,25 +167,25 @@ function explore(r){
       <div class="ex-list">
         <div class="ex-head">
           <h1 id="exTitle"></h1>
-          <form class="ex-search" id="exSearch" role="search">
-            <input id="exq" placeholder="Search dishes, cuisines, places" aria-label="Search">
-            <select id="exnear" aria-label="Suburb"><option value="">All of Melbourne</option>${SUBURBS.map(s => `<option>${s}</option>`).join("")}</select>
+          <form class="ex-search ex-search3" id="exSearch" role="search">
+            <input id="exq" placeholder="Search dishes or places" aria-label="Search">
+            <select id="extype" aria-label="Type of place"><option value="">All types</option>${TYPES.filter(t => !t.includes(" ") || t === "Club bistro").map(t => `<option>${t}</option>`).join("")}</select>
+            <select id="exnear" aria-label="Suburb"><option value="">All suburbs</option>${SUBURBS.map(s => `<option>${s}</option>`).join("")}</select>
           </form>
         </div>
         <div class="ex-filters" id="exFilters">${FILTERS.map(([k,l]) => `<label class="chip"><input type="checkbox" value="${k}"><span>${l}</span></label>`).join("")}</div>
         <div class="ex-sort"><span id="exCount"></span><label>Sort: <select id="exsort">${SORTS.map(([k,l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div>
         <div id="exRows"></div>
-        <p class="ex-note">Listings marked Example are placeholders while we build the guide.</p>
+        <p class="ex-note">Every listing links to its source. Prices change, so check before you go. Map pins are approximate.</p>
       </div>
       <div class="ex-map"><div id="map"></div></div>
       <button class="map-toggle" id="mapToggle" type="button">Show map</button>
     </div>`;
-    const read = () => ({ q: $("#exq").value.trim(), near: $("#exnear").value, sort: $("#exsort").value, f: $$("#exFilters input:checked").map(i => i.value) });
+    const read = () => ({ q: $("#exq").value.trim(), near: $("#exnear").value, type: $("#extype").value, sort: $("#exsort").value, f: $$("#exFilters input:checked").map(i => i.value) });
     const update = () => { history.replaceState(null, "", exploreLink(read())); route(); };
     let t; $("#exq").addEventListener("input", () => { clearTimeout(t); t = setTimeout(update, 250); });
     $("#exSearch").addEventListener("submit", e => { e.preventDefault(); update(); });
-    $("#exnear").addEventListener("change", update);
-    $("#exsort").addEventListener("change", update);
+    ["#exnear","#extype","#exsort"].forEach(s => $(s).addEventListener("change", update));
     $("#exFilters").addEventListener("change", update);
     $("#mapToggle").addEventListener("click", () => {
       const x = $("#explore"); x.classList.toggle("map-on");
@@ -191,24 +195,23 @@ function explore(r){
     initMap();
   }
   if (document.activeElement !== $("#exq")) $("#exq").value = q;
-  $("#exnear").value = near; $("#exsort").value = sort;
+  $("#exnear").value = near; $("#extype").value = type; $("#exsort").value = sort;
   $$("#exFilters input").forEach(i => i.checked = f.has(i.value));
   setTitle(near ? `Small meals in ${near}` : "Explore");
 
-  const res = results(q, near, f, sort);
+  const res = results(q, near, type, f, sort);
   $("#exTitle").textContent = q ? `“${q}”` : `Small meals in ${near || "Melbourne"}`;
-  $("#exCount").innerHTML = `<span class="num">${res.length}</span> ${res.length === 1 ? "place" : "places"}` + (q || near || f.size ? ` · <button type="button" id="exReset">Clear</button>` : "");
+  $("#exCount").innerHTML = `<span class="num">${res.length}</span> ${res.length === 1 ? "place" : "places"}` + (q || near || type || f.size ? ` · <button type="button" id="exReset">Clear</button>` : "");
   if ($("#exReset")) $("#exReset").onclick = () => { location.hash = "#/explore"; };
   $("#exRows").innerHTML = res.length ? res.map(({ v, m }, i) => `
     <a class="row" href="#/place/${v.id}" data-id="${v.id}">
       <div class="ph">${img(v.photo, 300)}<span class="n num">${i+1}</span></div>
       <div>
-        <span class="kicker mute">${v.suburb} · ${esc(v.cuisine)} · ${dollars(v.price)}</span>
+        <span class="kicker mute">${esc(v.suburb)} · ${esc(v.cuisine)}</span>
         <h2>${esc(v.name)}</h2>
         ${rating(v)}
-        <p class="rank">#${rank(v)} of ${VENUES.length} small-meal spots in Melbourne${v.example ? " · Example" : ""}</p>
-        <p class="quote">“${esc(v.reports[0][0])}”</p>
-        <div class="meal"><b>${esc(m.name)}</b> · ${esc(m.note)} · ${m.protein} g protein · <b class="num">${money(m.price)}</b></div>
+        <p class="quote">${esc(v.tip)}</p>
+        <div class="meal"><b>${esc(m.name)}</b>${m.note ? ` · ${esc(m.note)}` : ""}${m.when ? ` · ${esc(m.when)}` : ""} · <b class="num">${priceText(m)}</b></div>
       </div>
     </a>`).join("") : `<div class="empty"><h2>Nothing here yet</h2><p>No places match all of that. Try fewer filters, or <a href="#/add">add one you know</a>.</p></div>`;
   $$(".row").forEach(el => {
@@ -223,7 +226,7 @@ const tiles = () => L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/v
 });
 function initMap(){
   if (typeof L === "undefined") { map = null; return; }
-  map = L.map("map").setView([-37.81, 144.975], 13);
+  map = L.map("map").setView([-37.81, 144.96], 11);
   tiles().addTo(map);
   layer = L.layerGroup().addTo(map);
 }
@@ -231,8 +234,8 @@ function drawPins(res){
   if (!map) return;
   layer.clearLayers(); pins = {};
   res.forEach(({ v, m }) => {
-    const mk = L.marker([v.lat, v.lng], { title: v.name, icon: L.divIcon({ className: "", html: `<span class="pin num" data-pin="${v.id}">${money(m.price)}</span>`, iconSize: null }) })
-      .bindPopup(`<a href="#/place/${v.id}">${esc(v.name)}</a><br>${esc(m.name)} · ${money(m.price)}`);
+    const mk = L.marker([v.lat, v.lng], { title: v.name, icon: L.divIcon({ className: "", html: `<span class="pin num" data-pin="${v.id}">${m.price != null ? money(m.price) : "?"}</span>`, iconSize: null }) })
+      .bindPopup(`<a href="#/place/${v.id}">${esc(v.name)}</a><br>${esc(m.name)} · ${priceText(m)}<br><small>${esc(where(v))}</small>`);
     mk.on("mouseover", () => mark(v.id, true)); mk.on("mouseout", () => mark(v.id, false));
     mk.addTo(layer); pins[v.id] = mk;
   });
@@ -241,7 +244,7 @@ function drawPins(res){
 function fit(){
   const pts = Object.values(pins).map(m => m.getLatLng());
   if (!map || !pts.length) return;
-  pts.length === 1 ? map.setView(pts[0], 15) : map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 15 });
+  pts.length === 1 ? map.setView(pts[0], 14) : map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 14 });
 }
 function mark(id, on){
   const a = $(`.row[data-id="${id}"]`); if (a) a.classList.toggle("on", on);
@@ -253,53 +256,44 @@ function mark(id, on){
 function place(r){
   const v = byId[r.id]; if (!v) return notFound();
   setTitle(`${v.name}, ${v.suburb}`);
-  const s = avg(v), revs = store.get("hp_reviews", {})[v.id] || [];
-  const R = [["portion","Portion options"],["value","Value"],["nutrition","Nutrition"],["staff","Staff"]];
+  const revs = reviewsFor(v.id), s = score(v), fp = fromPrice(v);
+  const q = encodeURIComponent(`${v.name} ${where(v)} VIC`);
   $("#app").innerHTML = `
-  <div class="hero">${img(v.photo, 1600, "")}${v.example ? `<span class="example">Example listing</span>` : ""}</div>
+  <div class="hero">${img(v.photo, 1600, "")}<span class="example">Stock photo</span></div>
   <div class="shell">
     <div class="place-top">
-      <span class="kicker">${v.suburb} · ${esc(v.cuisine)}</span>
+      <span class="kicker">${esc(v.suburb)} · ${esc(v.cuisine)}</span>
       <h1>${esc(v.name)}</h1>
-      <div>${rating(v, true)} <span class="rank-inline">#${rank(v)} of ${VENUES.length} small-meal spots in Melbourne</span></div>
+      <div>${rating(v)}</div>
       <p class="dek">${esc(v.tip)}</p>
     </div>
     <div class="facts">
-      <div><span class="kicker">Small meals from</span><b class="num">${money(cheapest(v).price)}</b></div>
-      <div><span class="kicker">Price</span><b>${dollars(v.price)}</b></div>
-      <div><span class="kicker">Address</span><b>${esc(v.street)}, ${v.suburb}</b></div>
-      <div><span class="kicker">Hours</span><b>${esc(v.hours)}</b></div>
+      ${fp != null ? `<div><span class="kicker">Small meals from</span><b class="num">${money(fp)}</b></div>` : ""}
+      <div><span class="kicker">Where</span><b>${esc(where(v))}</b></div>
+      <div><span class="kicker">${v.community ? "Approved" : "Last checked"}</span><b>${esc(v.source.checked)}</b></div>
     </div>
     <div class="place-body">
       <div>
         <section class="part">
-          <h2>What to order <small>${v.meals.length} small meals</small></h2>
+          <h2>What to order <small>${v.meals.length} ${v.meals.length === 1 ? "option" : "options"}</small></h2>
           <div class="twrap"><table class="menu">
-            <thead><tr><th>Dish</th><th>Protein</th><th class="x">Serve</th><th class="x">Energy</th><th>Price</th></tr></thead>
-            <tbody>${v.meals.map(m => `<tr><td class="d">${esc(m.name)}<small>${esc(m.note)}</small></td><td class="num">${m.protein} g</td><td class="num x">${m.size} g</td><td class="num x">${m.cal} cal</td>
-              <td class="p num">${money(m.price)}${m.full ? `<small>Full size ${money(m.full)}</small>` : ""}</td></tr>`).join("")}</tbody>
+            <thead><tr><th>Dish</th><th>When</th><th>Price</th></tr></thead>
+            <tbody>${v.meals.map(m => `<tr><td class="d">${esc(m.name)}<small>${esc(m.note || "")}</small></td><td>${esc(m.when || "Any time")}</td>
+              <td class="p num">${m.price != null ? money(m.price) : `<span class="tbc">To confirm</span>`}${m.full ? `<small>Full size ${money(m.full)}</small>` : ""}</td></tr>`).join("")}</tbody>
           </table></div>
-          <p class="fine">Protein, serve size and energy are estimates.</p>
-        </section>
-        <section class="part">
-          <h2>Ratings <small>${v.ratingCount} diners</small></h2>
-          <div class="scores">
-            <div class="big num">${s.toFixed(1)}<small>${bubbles(s)}</small></div>
-            <div class="bars">${R.map(([k,l]) => `<div class="bar"><span>${l}</span><span class="tr"><i style="width:${v.rating[k]/5*100}%"></i></span><b class="num">${v.rating[k].toFixed(1)}</b></div>`).join("")}</div>
-          </div>
-          <ul class="said">${v.reports.map(([t,n]) => `<li>“${esc(t)}”<span class="num">${n} diners said this</span></li>`).join("")}</ul>
+          <p class="fine">From ${srcLink(v)}, ${v.community ? "approved" : "checked"} ${esc(v.source.checked)}. Prices change, so confirm with the venue.</p>
         </section>
         <section class="part">
           <h2>The details</h2>
-          <ul class="offer">${Object.entries(OFFERS).map(([k,l]) => `<li class="${v.features[k] ? "" : "no"}"><span>${l}</span><b>${v.features[k] ? "Yes" : "Not confirmed"}</b></li>`).join("")}
-            ${Object.entries(DIETS).map(([k,l]) => `<li class="${v.diet.includes(k) ? "" : "no"}"><span>${l} options</span><b>${v.diet.includes(k) ? "Yes" : "Not confirmed"}</b></li>`).join("")}</ul>
+          <ul class="offer">${Object.entries(OFFERS).map(([k,l]) => `<li class="${v.features[k] ? "" : "no"}"><span>${l}</span><b>${v.features[k] ? "Yes" : "Not confirmed"}</b></li>`).join("")}</ul>
         </section>
         <section class="part" id="reviews">
-          <h2>Reviews <small>${revs.length ? revs.length + " on this device" : ""}</small></h2>
-          ${revs.length ? revs.map(x => `<div class="rev">${bubbles(x.stars)} <span class="meta">${esc(x.date)}${x.dish ? " · " + esc(x.dish) : ""}${x.price ? " · " + money(x.price) : ""}</span><p>${esc(x.text)}</p></div>`).join("") : `<p class="dek" style="margin:0 0 20px">No written reviews yet. Had a small meal here? Be the first.</p>`}
+          <h2>Diner reviews <small>${revs.length ? revs.length + " on this device" : ""}</small></h2>
+          ${s != null ? `<div class="scores" style="margin-bottom:16px"><div class="big num">${s.toFixed(1)}<small>${bubbles(s)}</small></div></div>` : ""}
+          ${revs.length ? revs.map(x => `<div class="rev">${bubbles(x.stars)} <span class="meta">${esc(x.date)}${x.dish ? " · " + esc(x.dish) : ""}${x.price ? " · " + money(x.price) : ""}</span><p>${esc(x.text)}</p></div>`).join("") : `<p class="dek" style="margin:0 0 20px">Not rated yet. Had a small meal here? Tell others what you ordered and whether it was worth it.</p>`}
           <form class="form" id="revForm" style="margin-top:20px">
             <fieldset><legend>Your rating</legend><div class="stars-in" id="starsIn">${[1,2,3,4,5].map(n => `<button type="button" data-n="${n}" aria-label="${n} out of 5">${n}</button>`).join("")}</div></fieldset>
-            <div class="two"><label>What did you order? <input type="text" name="dish"></label><label><span>Price paid <span class="opt">(optional)</span></span><input type="number" name="price" min="0"></label></div>
+            <div class="two"><label>What did you order? <input type="text" name="dish"></label><label><span>Price paid <span class="opt">(optional)</span></span><input type="number" name="price" min="0" step="0.1"></label></div>
             <label class="cb"><input type="checkbox" name="smaller"> They were happy to do a smaller serve</label>
             <label class="cb"><input type="checkbox" name="fair"> The price was fair for the size</label>
             <label>Your review <textarea name="text" required></textarea></label>
@@ -310,19 +304,19 @@ function place(r){
       <aside class="aside">
         <div class="mapbox"><div id="mini"></div></div>
         <div class="aside-box">
-          <div><span class="kicker">Address</span><br>${esc(v.street)}, ${v.suburb} VIC</div>
-          <div><span class="kicker">Hours</span><br>${esc(v.hours)}</div>
+          <div><span class="kicker">Address</span><br>${v.street ? esc(v.street) + ", " : ""}${esc(v.suburb)} VIC${v.street ? "" : "<br><small class='tbc'>Street address to confirm</small>"}</div>
+          <div><span class="kicker">Source</span><br>${srcLink(v)}</div>
         </div>
         <div class="btns">
           <a class="btn dark" href="#reviews" id="toRev">Rate your meal</a>
-          <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>
+          <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Directions</a>
           <a class="btn" href="#/add?update=${v.id}">Suggest an edit</a>
         </div>
       </aside>
     </div>
   </div>`;
   if (typeof L !== "undefined") {
-    const mm = L.map("mini", { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false }).setView([v.lat, v.lng], 15);
+    const mm = L.map("mini", { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false }).setView([v.lat, v.lng], 14);
     tiles().addTo(mm);
     L.marker([v.lat, v.lng], { icon: L.divIcon({ className: "", html: `<span class="pin">${esc(v.name)}</span>`, iconSize: null }) }).addTo(mm);
   }
@@ -347,69 +341,226 @@ function place(r){
 function lists(){
   setTitle("Lists");
   $("#app").innerHTML = `<div class="shell page">
-    <div class="page-head"><span class="kicker">The lists</span><h1>Where to eat small</h1><p class="dek">Built from what diners tell us. They update as new places are added.</p></div>
-    <div class="lists">${LISTS.map(listCard).join("")}</div>
+    <div class="page-head"><span class="kicker">The lists</span><h1>Where to eat small</h1><p class="dek">Built from the listings. They grow as new places are added.</p></div>
+    <div class="lists lists4">${LISTS.map(listCard).join("")}</div>
   </div>`;
 }
 function list(r){
   const l = LISTS.find(x => x.id === r.id); if (!l) return notFound();
   setTitle(l.title);
-  const vs = VENUES.filter(l.pick).sort((a,b) => avg(b) - avg(a));
+  const vs = VENUES.filter(l.pick).sort((a,b) => (fromPrice(a) ?? 999) - (fromPrice(b) ?? 999));
   $("#app").innerHTML = `<div class="hero">${img(l.photo, 1600)}</div>
   <div class="shell page">
     <div class="page-head" style="border-bottom:0;margin-bottom:8px"><span class="kicker">${esc(l.kicker)}</span><h1 style="text-transform:none">${esc(l.title)}</h1><p class="dek">${esc(l.dek)}</p></div>
     ${vs.map((v,i) => { const m = cheapest(v); return `<article class="entry">
       <div class="no num">${String(i+1).padStart(2,"0")}</div>
-      <div><span class="kicker">${v.suburb} · ${esc(v.cuisine)}</span><h2><a href="#/place/${v.id}">${esc(v.name)}</a></h2>
-        <div style="margin-top:8px">${rating(v)}</div>
+      <div><span class="kicker">${esc(v.suburb)} · ${esc(v.cuisine)}</span><h2><a href="#/place/${v.id}">${esc(v.name)}</a></h2>
         <p>${esc(v.tip)}</p>
-        <div class="order">Order: <b>${esc(m.name)}</b> (${esc(m.note.toLowerCase())}) · ${m.protein} g protein · <b class="num">${money(m.price)}</b></div></div>
-      <a class="ph" href="#/place/${v.id}">${img(v.photo, 680)}${v.example ? `<span class="example">Example</span>` : ""}</a>
+        <div class="order">Order: <b>${esc(m.name)}</b>${m.note ? ` (${esc(m.note.toLowerCase())})` : ""}${m.when ? ` · ${esc(m.when)}` : ""} · <b class="num">${priceText(m)}</b></div>
+        <p class="fine">Source: ${srcLink(v)}</p></div>
+      <a class="ph" href="#/place/${v.id}">${img(v.photo, 680)}</a>
     </article>`; }).join("")}
   </div>`;
 }
 
-/* ---------- other pages ---------- */
+/* ---------- specials (built from meals with a day/time) ---------- */
 function specials(){
   setTitle("Specials");
+  const deals = VENUES.flatMap(v => v.meals.filter(m => m.when && m.price != null).map(m => ({ v, m })));
   $("#app").innerHTML = `<div class="shell page">
-    <div class="page-head"><span class="kicker">Deals</span><h1>Small-meal specials</h1><p class="dek">Smaller plates at smaller prices, straight from the restaurants.</p></div>
-    ${SPECIALS.map(s => { const v = byId[s.venue]; return `<a class="deal" href="#/place/${v.id}">${img(v.photo, 400)}
-      <div><span class="kicker mute">${esc(v.name)} · ${v.suburb}</span><h2>${esc(s.title)}</h2><p>${esc(s.when)}</p></div>
-      <div class="pr num">${money(s.price)}${s.was ? `<s>${money(s.was)}</s>` : ""}</div></a>`; }).join("")}
+    <div class="page-head"><span class="kicker">Deals</span><h1>Small-meal specials</h1><p class="dek">Day and time specials that suit a smaller appetite. Check the source before you go.</p></div>
+    ${deals.map(({ v, m }) => `<a class="deal" href="#/place/${v.id}">${img(v.photo, 400)}
+      <div><span class="kicker mute">${esc(v.name)} · ${esc(v.suburb)}</span><h2>${esc(m.name)}</h2><p>${esc(m.when)}${m.note ? " · " + esc(m.note) : ""}</p></div>
+      <div class="pr num">${money(m.price)}${m.full ? `<s>${money(m.full)}</s>` : ""}</div></a>`).join("")}
   </div>`;
 }
+
+/* ---------- other pages ---------- */
+/* ---------- database (Supabase) ---------- */
+const CFG = window.HALFPLATE_CONFIG || {};
+const sb = (CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase) ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+const OFFER_KEYS = Object.keys(OFFERS);
+const fmtDate = d => new Date(d).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
+function photoKeyFor(c){ c = (c || "").toLowerCase();
+  if (/indian|curry|nepal/.test(c)) return "indian";
+  if (/viet|pho|noodle|asian|thai/.test(c)) return "pho";
+  if (/mex|taco/.test(c)) return "tacos";
+  if (/pub|club|bistro|burger|grill/.test(c)) return "pub";
+  return "pubroom"; }
+function toVenue(row){
+  return { id: "d-" + row.id.slice(0, 8), dbId: row.id, community: true, name: row.name, suburb: row.suburb, street: row.street || null,
+    cuisine: row.cuisine || "Restaurant", photoKey: photoKeyFor(row.cuisine), photo: PHOTO[photoKeyFor(row.cuisine)],
+    lat: row.lat ?? -37.8136, lng: row.lng ?? 144.9631,
+    features: Object.fromEntries((row.offers || []).filter(k => OFFER_KEYS.includes(k)).map(k => [k, true])),
+    tip: row.tip || "Added by a diner.",
+    meals: [{ name: row.dish || "Small meal", note: "From a diner", price: row.price != null ? Number(row.price) : null, full: null, when: row.when_text || null }],
+    source: { label: "Diner submission, approved by Halfplate", url: null, checked: fmtDate(row.approved_at || row.created_at) } };
+}
+async function loadApproved(){
+  if (!sb) return;
+  const { data, error } = await sb.from("submissions").select("*").eq("status", "approved").is("update_of", null).order("approved_at", { ascending: false });
+  if (error || !data) return;
+  data.forEach(row => {
+    const v = toVenue(row);
+    if (byId[v.id]) return;
+    VENUES.push(v); byId[v.id] = v;
+    if (!SUBURBS.includes(v.suburb)) SUBURBS.push(v.suburb);
+  });
+}
+
+/* ---------- add a place ---------- */
 function add(r){
   const u = byId[r.params.get("update")];
   setTitle(u ? "Suggest an edit" : "Add a place");
   $("#app").innerHTML = `<div class="shell page">
     <div class="page-head"><span class="kicker">Help build the guide</span><h1>${u ? "Suggest an edit" : "Add a place"}</h1>
-      <p class="dek">${u ? `What's changed at ${esc(u.name)}?` : "Somewhere that'll do a half serve, a lunch size or an entrée as a main? Tell us. We check every one before it goes up."}</p></div>
-    <div class="thanks" id="done" hidden>Thanks, got it. We'll check the details and get it on the map. <a href="#/explore">Back to the guide</a></div>
-    <form class="form" id="addForm">
+      <p class="dek">${u ? `What's changed at ${esc(u.name)}? Prices, sizes, days, anything.` : "Somewhere that'll do a half serve, a small bowl or an entrée as a main? Tell us. Every place is checked and approved before it goes up."}</p></div>
+    <div class="thanks" id="done" hidden>Thanks, got it. It'll appear on Halfplate once it's been checked and approved. <a href="#/explore">Back to the guide</a></div>
+    <form class="form" id="addForm" novalidate>
       <div class="two">
-        <label>Restaurant <input type="text" name="name" required value="${u ? esc(u.name) : ""}"></label>
-        <label>Suburb <select name="suburb" required><option value=""></option>${SUBURBS.map(s => `<option${u && u.suburb === s ? " selected" : ""}>${s}</option>`).join("")}<option>Somewhere else</option></select></label>
+        <label>Restaurant <input type="text" name="name" required maxlength="120" value="${u ? esc(u.name) : ""}"></label>
+        <label>Suburb <input type="text" name="suburb" required maxlength="80" value="${u ? esc(u.suburb) : ""}"></label>
+      </div>
+      <div class="two">
+        <label><span>Street address <span class="opt">(helps us put it on the map)</span></span><input type="text" name="street" maxlength="160" value="${u && u.street ? esc(u.street) : ""}"></label>
+        <label>Type of place <select name="cuisine"><option value="">Choose one</option>${["Pub","Café","Indian","Vietnamese","Japanese","Chinese","Mexican","Italian","Thai","Middle Eastern","Burgers","Other"].map(t => `<option${u && u.cuisine === t ? " selected" : ""}>${t}</option>`).join("")}</select></label>
       </div>
       <fieldset><legend>What can you order smaller?</legend>
-        <div class="cbs">${Object.entries(OFFERS).map(([k,l]) => `<label class="cb"><input type="checkbox" name="${k}"${u && u.features[k] ? " checked" : ""}> ${l}</label>`).join("")}</div>
+        <div class="cbs">${Object.entries(OFFERS).map(([k,l]) => `<label class="cb"><input type="checkbox" name="offers" value="${k}"${u && u.features[k] ? " checked" : ""}> ${l}</label>`).join("")}</div>
       </fieldset>
       <div class="two">
-        <label><span>What you ordered <span class="opt">(optional)</span></span><input type="text" name="dish"></label>
-        <label><span>What it cost <span class="opt">(optional)</span></span><input type="number" name="price" min="0"></label>
+        <label><span>What you ordered <span class="opt">(e.g. half parma)</span></span><input type="text" name="dish" maxlength="160"></label>
+        <label><span>What it cost <span class="opt">(optional)</span></span><input type="number" name="price" min="0" max="999" step="0.1"></label>
       </div>
-      <label><span>Anything else? <span class="opt">(what to ask for, when to go)</span></span><textarea name="notes"></textarea></label>
-      <div><button class="btn dark" type="submit">Send it in</button></div>
+      <label><span>Only on certain days or times? <span class="opt">(optional, e.g. Tue lunch)</span></span><input type="text" name="when_text" maxlength="80"></label>
+      <label><span>Anything else? <span class="opt">(what to ask for, how staff were)</span></span><textarea name="notes" maxlength="1000"></textarea></label>
+      <label class="hp" aria-hidden="true">Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+      <p class="form-err" id="addErr" hidden></p>
+      <div><button class="btn dark" type="submit" id="addBtn">Send it in</button></div>
     </form>
   </div>`;
-  $("#addForm").addEventListener("submit", e => {
+  $("#addForm").addEventListener("submit", async e => {
     e.preventDefault();
-    const subs = store.get("hp_submissions", []);
-    subs.push({ ...Object.fromEntries(new FormData(e.target)), at: new Date().toISOString() });
-    store.set("hp_submissions", subs);
-    e.target.hidden = true; $("#done").hidden = false; window.scrollTo(0, 0);
+    const form = e.target, fd = new FormData(form), err = $("#addErr");
+    err.hidden = true;
+    if (fd.get("website")) { form.hidden = true; $("#done").hidden = false; return; } // spam trap
+    const row = {
+      name: fd.get("name").trim(), suburb: fd.get("suburb").trim(), street: fd.get("street").trim() || null,
+      cuisine: fd.get("cuisine") || null, offers: fd.getAll("offers"), dish: fd.get("dish").trim() || null,
+      price: fd.get("price") ? Number(fd.get("price")) : null, when_text: fd.get("when_text").trim() || null,
+      notes: fd.get("notes").trim() || null, update_of: u ? u.id : null
+    };
+    if (row.name.length < 2 || row.suburb.length < 2) { err.textContent = "Add the restaurant's name and suburb."; err.hidden = false; return; }
+    const btn = $("#addBtn"); btn.disabled = true; btn.textContent = "Sending…";
+    if (sb) {
+      const { error } = await sb.from("submissions").insert(row);
+      if (error) { btn.disabled = false; btn.textContent = "Send it in"; err.textContent = "That didn't send. Check your connection and try again."; err.hidden = false; return; }
+    } else {
+      const subs = store.get("hp_submissions", []); subs.push({ ...row, at: new Date().toISOString() }); store.set("hp_submissions", subs);
+    }
+    form.hidden = true; $("#done").hidden = false; window.scrollTo(0, 0);
   });
 }
+
+/* ---------- admin (#/admin) ---------- */
+let adminTab = "pending";
+async function admin(){
+  setTitle("Admin");
+  const shell = html => { $("#app").innerHTML = `<div class="shell page"><div class="page-head"><span class="kicker">Private</span><h1>Submissions</h1></div>${html}</div>`; };
+  if (!sb) return shell(`<p class="dek">The database isn't connected yet. Follow SETUP.md, then add your Supabase details to config.js.</p>`);
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    shell(`<form class="form" id="login" style="max-width:420px">
+      <label>Email <input type="email" name="email" required autocomplete="username"></label>
+      <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+      <p class="form-err" id="loginErr" hidden></p>
+      <div><button class="btn dark" type="submit">Sign in</button></div></form>`);
+    $("#login").addEventListener("submit", async e => {
+      e.preventDefault(); const fd = new FormData(e.target);
+      const { error } = await sb.auth.signInWithPassword({ email: fd.get("email"), password: fd.get("password") });
+      if (error) { $("#loginErr").textContent = "Wrong email or password."; $("#loginErr").hidden = false; return; }
+      admin();
+    });
+    return;
+  }
+  const { data: me } = await sb.from("admins").select("user_id").eq("user_id", session.user.id).maybeSingle();
+  if (!me) return shell(`<p class="dek">This account isn't set up as an admin. See step 5 in SETUP.md.</p><p><button class="btn" id="out">Sign out</button></p>`), $("#out").addEventListener("click", async () => { await sb.auth.signOut(); admin(); });
+  const { data: rows, error } = await sb.from("submissions").select("*").order("created_at", { ascending: false });
+  if (error) return shell(`<p class="dek">Couldn't load submissions: ${esc(error.message)}</p>`);
+  const count = s => rows.filter(x => x.status === s).length;
+  const list = rows.filter(x => x.status === adminTab);
+  shell(`<div class="adm-bar">
+      <div class="adm-tabs">${["pending","approved","rejected"].map(t => `<button class="chip-btn${adminTab === t ? " on" : ""}" data-tab="${t}">${t[0].toUpperCase() + t.slice(1)} <span class="num">${count(t)}</span></button>`).join("")}</div>
+      <button class="btn sm" id="out">Sign out</button></div>
+    ${list.length ? list.map(admCard).join("") : `<p class="dek">Nothing ${adminTab} right now.</p>`}`);
+  $$(".chip-btn").forEach(b => b.addEventListener("click", () => { adminTab = b.dataset.tab; admin(); }));
+  $("#out").addEventListener("click", async () => { await sb.auth.signOut(); admin(); });
+  $$(".adm-card").forEach(c => c.addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]"); if (b) admAction(c, b.dataset.act, rows.find(x => x.id === c.dataset.id));
+  }));
+}
+function admCard(x){
+  const f = (k, label, max, type="text") => `<label>${label}<input type="${type}" name="${k}" value="${esc(x[k] ?? "")}" ${type === "number" ? 'step="0.1" min="0"' : `maxlength="${max}"`}></label>`;
+  const target = x.update_of ? byId[x.update_of] : null;
+  return `<article class="adm-card" data-id="${x.id}">
+    <div class="adm-head"><div><span class="kicker mute">${fmtDate(x.created_at)}${x.update_of ? ` · Edit to ${esc(target ? target.name : x.update_of)}` : " · New place"}</span><h2>${esc(x.name)}</h2></div>
+      <span class="adm-status ${x.status}">${x.status}</span></div>
+    ${x.notes ? `<p class="adm-notes"><b>Their notes:</b> ${esc(x.notes)}</p>` : ""}
+    <form class="form adm-form" onsubmit="return false">
+      <div class="two">${f("name","Name",120)}${f("suburb","Suburb",80)}</div>
+      <div class="two">${f("street","Street address",160)}${f("cuisine","Type of place",60)}</div>
+      <div class="two">${f("dish","Dish to order",160)}${f("price","Price ($)",0,"number")}</div>
+      <div class="two">${f("when_text","Days or times",80)}<label>Shown as<input type="text" disabled value="${x.lat != null ? "Mapped" : "Will be mapped from the address on approval"}"></label></div>
+      <label>Ordering tip shown on the site <span class="opt">(write it in your words)</span><textarea name="tip" maxlength="400">${esc(x.tip || "")}</textarea></label>
+      <fieldset><legend>What they offer</legend><div class="cbs">${Object.entries(OFFERS).map(([k,l]) => `<label class="cb"><input type="checkbox" name="offers" value="${k}"${(x.offers || []).includes(k) ? " checked" : ""}> ${l}</label>`).join("")}</div></fieldset>
+      <p class="form-err" hidden></p>
+      <div class="adm-actions">
+        ${x.status !== "approved" ? `<button class="btn dark sm" data-act="approve">${x.update_of ? "Mark as done" : "Approve and publish"}</button>` : `<button class="btn sm" data-act="save">Save changes</button><button class="btn sm" data-act="pending">Unpublish</button>`}
+        ${x.status !== "rejected" ? `<button class="btn sm" data-act="reject">Reject</button>` : `<button class="btn sm" data-act="delete">Delete for good</button>`}
+      </div>
+    </form>
+  </article>`;
+}
+async function geocode(street, suburb){
+  try {
+    const q = encodeURIComponent(`${street ? street + ", " : ""}${suburb}, Victoria, Australia`);
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=au&q=${q}`, { headers: { "Accept": "application/json" } });
+    const j = await res.json();
+    return j && j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon) } : null;
+  } catch(e){ return null; }
+}
+async function admAction(card, act, x){
+  const form = $(".adm-form", card), err = $(".form-err", card), fd = new FormData(form);
+  const fields = {
+    name: fd.get("name").trim(), suburb: fd.get("suburb").trim(), street: fd.get("street").trim() || null, cuisine: fd.get("cuisine").trim() || null,
+    dish: fd.get("dish").trim() || null, price: fd.get("price") ? Number(fd.get("price")) : null, when_text: fd.get("when_text").trim() || null,
+    tip: fd.get("tip").trim() || null, offers: fd.getAll("offers")
+  };
+  $$("button", card).forEach(b => b.disabled = true);
+  let res;
+  if (act === "delete") {
+    if (!card.dataset.confirm) { card.dataset.confirm = "1"; err.textContent = "Click 'Delete for good' again to remove it permanently."; err.hidden = false; $$("button", card).forEach(b => b.disabled = false); return; }
+    res = await sb.from("submissions").delete().eq("id", x.id);
+  } else {
+    const upd = { ...fields };
+    if (act === "approve") {
+      upd.status = "approved"; upd.approved_at = new Date().toISOString();
+      if (!x.update_of && (x.lat == null || fields.street !== x.street || fields.suburb !== x.suburb)) {
+        const pt = await geocode(fields.street, fields.suburb);
+        if (pt) { upd.lat = pt.lat; upd.lng = pt.lng; }
+      }
+    }
+    if (act === "reject") upd.status = "rejected";
+    if (act === "pending") { upd.status = "pending"; upd.approved_at = null; }
+    res = await sb.from("submissions").update(upd).eq("id", x.id);
+  }
+  if (res.error) { err.textContent = "That didn't save: " + res.error.message; err.hidden = false; $$("button", card).forEach(b => b.disabled = false); return; }
+  // keep the public listings in step without a reload
+  VENUES.splice(0, VENUES.length, ...VENUES.filter(v => v.dbId !== x.id)); Object.keys(byId).forEach(k => { if (byId[k].dbId === x.id) delete byId[k]; });
+  await loadApproved();
+  admin();
+}
+
 function business(){
   setTitle("For restaurants");
   $("#app").innerHTML = `<div class="shell page">
@@ -433,14 +584,13 @@ function business(){
 function how(){
   setTitle("How it works");
   $("#app").innerHTML = `<div class="shell page">
-    <div class="page-head"><span class="kicker">About the guide</span><h1>How ratings work</h1><p class="dek">Every score comes from diners, answering four questions after a meal.</p></div>
+    <div class="page-head"><span class="kicker">About the guide</span><h1>How it works</h1><p class="dek">Where the listings come from, and how ratings will work.</p></div>
     <div class="prose narrow">
-      <h2>Portion options</h2><p>Could you get a properly smaller meal, off the menu or by asking?</p>
-      <h2>Value</h2><p>Was the smaller serve priced like a smaller serve, or close to full price?</p>
-      <h2>Nutrition</h2><p>Were there decent protein options, and food that sits easy on a sensitive stomach?</p>
-      <h2>Staff</h2><p>Were they fine with a half serve, a swap or a takeaway box, without fuss?</p>
-      <h2>Verified</h2><p>The restaurant has confirmed its small meals and prices with us. Paying for it doesn't change ratings or reviews.</p>
-      <h2>The fine print</h2><p>Protein, serve size and energy figures are estimates unless the restaurant gave them to us. Halfplate is a food guide, not medical advice.</p>
+      <h2>Where listings come from</h2><p>Each place starts from its own menu, or a recent food guide that names a smaller option: a half serve, a small bowl, tacos sold singly, a lunch-size plate. Every listing links to its source and shows when we last checked it.</p>
+      <h2>"To confirm"</h2><p>If a source says a small size exists but doesn't give the price, we say so rather than guess. Diners and restaurants fill the gaps.</p>
+      <h2>Ratings</h2><p>Ratings come only from diners. They cover whether you could get a smaller meal, whether it was priced fairly, and how staff handled it.</p>
+      <h2>Photos</h2><p>Photos show the kind of food, not the venue itself, until venues send their own.</p>
+      <h2>The fine print</h2><p>Prices and specials change. Check with the venue before you go. Halfplate is a food guide, not medical advice.</p>
     </div>
   </div>`;
 }
@@ -454,4 +604,5 @@ $("#menuBtn").addEventListener("click", () => {
   $("#menuBtn").setAttribute("aria-expanded", n.classList.contains("open"));
 });
 route();
+loadApproved().then(() => { if (current !== "admin" && current !== "add") route(); });
 })();

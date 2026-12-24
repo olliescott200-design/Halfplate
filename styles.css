@@ -339,3 +339,34 @@ h1,h2,h3,h4{margin:0;font-weight:800;line-height:1.02;text-wrap:balance}
 .rev .bub{margin-right:6px}
 .card .rate{margin-top:2px}
 .entry .ph{display:block}
+
+/* real-data states */
+.was{color:var(--mute);font-size:13px}
+.tbc{color:var(--mute);font-style:italic;font-weight:500}
+.menu .p .tbc{font-stretch:100%;font-size:14px}
+.ex-search3{grid-template-columns:minmax(0,1fr) 150px 160px}
+.ex-search3 select+select{border-left:0}
+@media (max-width:900px){.ex-search3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ex-search3 input{grid-column:1/-1;border-bottom:0}.ex-search3 select:first-of-type{border-left:1px solid var(--ink)}}
+.lists4{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:700px){.lists4{grid-template-columns:minmax(0,1fr)}}
+.entry .fine a{color:var(--mute)}
+.fine a{color:inherit}
+
+/* submissions + admin */
+.hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.form-err{margin:0;color:#b3261e;font-weight:600}
+.form input[type=email],.form input[type=password]{border:1px solid var(--ink);border-radius:0;padding:11px 12px;font-size:16px;background:var(--paper);width:100%}
+.adm-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+.adm-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.chip-btn{border:1px solid var(--ink);background:var(--paper);padding:7px 12px;font-weight:700;font-size:14px}
+.chip-btn.on{background:var(--ink);color:var(--paper)}
+.adm-card{border-top:3px solid var(--ink);padding:16px 0 32px;max-width:820px}
+.adm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.adm-head h2{font-stretch:68%;font-size:32px;font-weight:850;margin-top:4px}
+.adm-status{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:4px 8px;border:1px solid var(--ink)}
+.adm-status.approved{background:var(--lime)}
+.adm-status.rejected{color:var(--mute);border-color:var(--hair)}
+.adm-notes{background:var(--wash);padding:12px 14px;margin:12px 0 16px}
+.adm-form{max-width:none;margin-top:12px}
+.adm-actions{display:flex;gap:8px;flex-wrap:wrap}
+.form input:disabled{background:var(--wash);color:var(--mute)}
