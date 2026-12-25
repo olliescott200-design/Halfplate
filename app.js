@@ -301,6 +301,23 @@ function loadMapLib(){
     document.head.appendChild(s);
   }));
 }
+// Soften the map colours for a clean, Airbnb-like look: white roads, pale land, soft greens and blues.
+function softenMap(m){
+  for (const l of m.getStyle().layers) { const id = l.id, t = l.type;
+    try {
+      if (t === "background") m.setPaintProperty(id, "background-color", "#f5f4f0");
+      else if (/water/.test(id) && (t === "fill" || t === "line")) m.setPaintProperty(id, t + "-color", "#bfe0ee");
+      else if (t === "fill" && /park|wood|grass|forest|pitch|garden/.test(id)) m.setPaintProperty(id, "fill-color", "#d3ebc8");
+      else if (t === "fill" && /landuse|landcover/.test(id)) m.setPaintProperty(id, "fill-color", "#f0efea");
+      else if (t === "fill" && /building/.test(id)) m.setPaintProperty(id, "fill-color", "#e9e8e3");
+      else if (t === "fill-extrusion") m.setLayoutProperty(id, "visibility", "none");
+      else if (t === "line" && /rail|transit/.test(id)) m.setPaintProperty(id, "line-color", "#dddbd6");
+      else if (t === "line" && /road|highway|bridge|tunnel|motorway|trunk|primary|secondary|tertiary|street|minor|service|path|link/.test(id))
+        m.setPaintProperty(id, "line-color", /casing|outline/.test(id) ? "#e0ded8" : /motorway/.test(id) ? "#fde6b0" : "#ffffff");
+      else if (t === "symbol" && /poi|shield|aeroway|transit|rail|oneway/.test(id)) m.setLayoutProperty(id, "visibility", "none");
+    } catch (e) {}
+  }
+}
 function dotEl(id, on){
   const wrap = document.createElement("div"); wrap.className = "pin-wrap";
   wrap.innerHTML = `<span class="pin${on ? " on" : ""}"${id ? ` data-pin="${esc(id)}"` : ""}></span>`;
@@ -316,6 +333,7 @@ function initMap(){
     map = new ml.Map({ container: box, style: MAP_STYLE, center: [144.96, -37.81], zoom: 10.5, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
     map.touchZoomRotate.disableRotation();
     map.addControl(new ml.NavigationControl({ showCompass: false }), "top-left");
+    map.on("load", () => softenMap(map));
     map.on("click", closeCard);
     // On phones the map starts hidden; when it appears, resize it and zoom to show every place.
     let wasHidden = true;
@@ -442,6 +460,7 @@ function place(r){
   loadMapLib().then(ml => {
     const box = miniBox; if (!box || !box.isConnected) return;
     const mm = new ml.Map({ container: box, style: MAP_STYLE, center: [v.lng, v.lat], zoom: 14.5, interactive: false, attributionControl: { compact: true } });
+    mm.on("load", () => softenMap(mm));
     new ml.Marker({ element: dotEl(null, true) }).setLngLat([v.lng, v.lat]).addTo(mm);
   }).catch(() => {});
   $("#toRev").addEventListener("click", e => { e.preventDefault(); $("#reviews").scrollIntoView({ behavior: "smooth" }); });
