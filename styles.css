@@ -383,7 +383,7 @@ h1,h2,h3,h4{margin:0;font-weight:800;line-height:1.02;text-wrap:balance}
 
 /* restaurant photo slots (Google Places, with name-tile fallback) */
 .gph{position:relative;display:block;width:100%;height:100%;overflow:hidden;background:var(--ink)}
-.gph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
+.gph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s ease}
 .gph.has-photo img{opacity:1}
 .gph-fallback{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:12px 14px;color:var(--paper);background:linear-gradient(160deg,#2a2a27,#111)}
 .gph-fallback b{font-stretch:62%;font-weight:900;font-size:clamp(20px,2.4vw,30px);line-height:.95;text-transform:uppercase;letter-spacing:-.005em;overflow-wrap:anywhere}
@@ -391,6 +391,12 @@ h1,h2,h3,h4{margin:0;font-weight:800;line-height:1.02;text-wrap:balance}
 .gph-big .gph-fallback{padding:clamp(16px,4vw,40px)}
 .gph-big .gph-fallback b{font-size:clamp(40px,8vw,96px)}
 .gph.has-photo .gph-fallback{display:none}
+/* while a photo loads: soft shimmer instead of the name tile */
+.gph.gph-wait{background:#ebeae6}
+.gph.gph-wait .gph-fallback{visibility:hidden}
+.gph.gph-wait::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.6) 50%,transparent 70%);background-size:220% 100%;animation:gshim 1.3s linear infinite}
+@keyframes gshim{from{background-position:160% 0}to{background-position:-60% 0}}
+@media (prefers-reduced-motion:reduce){.gph.gph-wait::after{animation:none}}
 .gattr{position:absolute;right:8px;bottom:6px;z-index:1;color:rgba(255,255,255,.75);font-size:10px;line-height:1.3;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .gattr a{color:inherit;text-decoration:none}
 .gattr-sm{right:5px;bottom:3px;font-size:8px;letter-spacing:.02em;color:rgba(255,255,255,.5);pointer-events:none}
