@@ -159,7 +159,7 @@ const PHOTO = {
   pho: U("1711633648895-f5df0336ff55"), tacos: U("1683062332605-4e1209d75346")
 };
 VENUES.forEach(v => { v.photo = PHOTO[v.photoKey]; });
-const SITE_PHOTOS = { hero: U("1579027989536-b7b1f875659b"), interior: U("1783447036642-90a65ff85a0f"), people: U("1466978913421-dad2ebd01d17"), skewers: U("1746564738966-bad354e75a88"), pho: PHOTO.pho, tacos: PHOTO.tacos, indian: PHOTO.indian };
+const SITE_PHOTOS = { hero: U("1796333735148-8f86c3aaf0ce"), interior: U("1783447036642-90a65ff85a0f"), people: U("1466978913421-dad2ebd01d17"), skewers: U("1746564738966-bad354e75a88"), pho: PHOTO.pho, tacos: PHOTO.tacos, indian: PHOTO.indian };
 
 // Lists build themselves from the listings above.
 const LISTS = [

@@ -158,7 +158,7 @@ function home(){
   <div class="shell">
     <section class="lead">
       <a class="lead-main" href="#/explore">
-        <div class="ph">${img(SITE_PHOTOS.hero, 1100, "Diners at outdoor tables on a city street at night")}</div>
+        <div class="ph">${img(SITE_PHOTOS.hero, 1100, "A busy Melbourne laneway lined with cafés")}</div>
         <span class="kicker">The guide</span>
         <h1>Eat less, <span class="hl">pay less.</span> Melbourne's best small meals.</h1>
         <p class="dek">Half parmas, small pho, tacos by the each and half tandoori. Where to find them, what to ask for, and what it'll cost.</p>
