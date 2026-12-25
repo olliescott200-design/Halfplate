@@ -296,12 +296,19 @@ function initMap(){
   map = L.map("map").setView([-37.81, 144.96], 11);
   tiles().addTo(map);
   layer = L.layerGroup().addTo(map);
+  // On phones the map starts hidden; when it appears, resize it and zoom to show every place.
+  let wasHidden = true;
+  new ResizeObserver(() => {
+    const hidden = !$("#map") || $("#map").clientWidth === 0;
+    if (!hidden && wasHidden) { map.invalidateSize(); fit(); }
+    wasHidden = hidden;
+  }).observe($("#map"));
 }
 function drawPins(res){
   if (!map) return;
   layer.clearLayers(); pins = {};
   res.forEach(({ v, m }) => {
-    const mk = L.marker([v.lat, v.lng], { title: v.name, icon: L.divIcon({ className: "", html: `<span class="pin num" data-pin="${v.id}">${m.price != null ? money(m.price) : "?"}</span>`, iconSize: null }) })
+    const mk = L.marker([v.lat, v.lng], { title: v.name, icon: L.divIcon({ className: "", html: `<span class="pin" data-pin="${v.id}"></span>`, iconSize: null }) })
       .bindPopup(`<a href="/place/${v.id}/">${esc(v.name)}</a><br>${esc(m.name)} · ${priceText(m)}<br><small>${esc(where(v))}</small>`);
     mk.on("mouseover", () => mark(v.id, true)); mk.on("mouseout", () => mark(v.id, false));
     mk.addTo(layer); pins[v.id] = mk;
@@ -385,7 +392,7 @@ function place(r){
   if (typeof L !== "undefined") {
     const mm = L.map("mini", { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false }).setView([v.lat, v.lng], 14);
     tiles().addTo(mm);
-    L.marker([v.lat, v.lng], { icon: L.divIcon({ className: "", html: `<span class="pin">${esc(v.name)}</span>`, iconSize: null }) }).addTo(mm);
+    L.marker([v.lat, v.lng], { icon: L.divIcon({ className: "", html: `<span class="pin on"></span>`, iconSize: null }) }).addTo(mm);
   }
   $("#toRev").addEventListener("click", e => { e.preventDefault(); $("#reviews").scrollIntoView({ behavior: "smooth" }); });
   let n = 0;
