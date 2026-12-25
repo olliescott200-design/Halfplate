@@ -46,61 +46,80 @@ const mealLine = m => `${esc(m.name)}${m.note ? `, ${esc(m.note.toLowerCase())}`
    from Google, with the photographer credit Google requires. Without a key, a clean
    name tile is shown instead. Photos are never copied or stored, only shown. */
 const vimg = (v, w, big) => `<span class="gph${big ? " gph-big" : ""}" data-gphoto="${esc(v.id)}" data-w="${w}"><span class="gph-fallback"><b>${esc(v.name)}</b><small>${esc(v.cuisine)} · ${esc(v.suburb)}</small></span></span>`;
-let gPlaces = null, gLoading = null;
 const photoCache = {};
-function loadGoogle(){
-  const key = (window.HALFPLATE_CONFIG || {}).googleMapsKey;
-  if (!key) return Promise.resolve(null);
-  if (gLoading) return gLoading;
-  gLoading = new Promise(res => {
-    window.__hpGoogleReady = async () => { try { gPlaces = await google.maps.importLibrary("places"); res(gPlaces); } catch(e){ res(null); } };
-    const s = document.createElement("script");
-    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&callback=__hpGoogleReady`;
-    s.async = true; s.onerror = () => res(null);
-    document.head.appendChild(s);
+const gKey = () => (window.HALFPLATE_CONFIG || {}).googleMapsKey;
+// Google place IDs for the listed venues, looked up once in advance (Google allows keeping place IDs).
+// Saves a slow search on every visit. New places are looked up the first time they're shown.
+const PLACE_IDS = {
+  "altona-sports-club": "ChIJGz8YBWFh1moRscoqoZTQeVQ", "avatar-indian-cuisine": "ChIJoVd-sT1B1moRzjBIIyJ_570",
+  "curry-vault": "ChIJWZKyp0xd1moRLlaoxrFXzNc", "easeys-limerick-castle": "ChIJOeSMfTpd1moRa6h_hrE6lK0",
+  "gertrude-hotel": "ChIJ7bheXtxC1moR-S4DFtMbn3U", "gopals": "ChIJa68S77VC1moRTdJLPEIk4Ok",
+  "grosvenor-hotel-st-kilda": "ChIJeeeHwVto1moRl9hYHqwOdmU", "jai-ho-richmond": "ChIJO0T3vIxC1moRbE6iGTzmsh4",
+  "le-taj": "ChIJPe8Oxzdd1moR5wkNGC7Qb2Y", "mesa-verde": "ChIJs9LLQcpC1moRw65MWReHbjg",
+  "namaste-melbourne": "ChIJ74kkQxuJ1moRasHyPGj4gwE", "oxford-scholar-hotel": "ChIJ11JRb8tC1moRtDCI9eX2N6g",
+  "pho-hung-vuong-saigon": "ChIJSXFuHJJd1moRJSatONyAnsk", "railway-hotel-south-melbourne": "ChIJT4jrePxn1moRGq9lqtw065Q",
+  "saigon-square": "ChIJUwcHgudD1moRFf0xXBzcTZE", "super-bowl-pho": "ChIJte95AfxC1moRfpRM86nHXAs",
+  "taquito-carlton": "ChIJ1ZyRtE1D1moRFf4vU40IRYg", "the-clyde-hotel": "ChIJ1ZLyzdVC1moRc7ziZ7d4x5s",
+  "town-hall-hotel-north-melbourne": "ChIJdfbk6jld1moRwElnckgNb9M", "transport-public-bar": "ChIJg9Jjvi1d1moRB4vDIvSsfrM"
+};
+async function placeIdFor(v){
+  if (PLACE_IDS[v.id]) return PLACE_IDS[v.id];
+  const saved = store.get("hp_pid_" + v.id, null); if (saved) return saved;
+  const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": gKey(), "X-Goog-FieldMask": "places.id" },
+    body: JSON.stringify({ textQuery: `${v.name}, ${v.street ? v.street + ", " : ""}${v.suburb} VIC, Australia`, maxResultCount: 1, regionCode: "au",
+      locationBias: { circle: { center: { latitude: v.lat, longitude: v.lng }, radius: 3000 } } })
   });
-  return gLoading;
+  const p = ((await res.json()).places || [])[0];
+  if (p) store.set("hp_pid_" + v.id, p.id);
+  return p ? p.id : null;
 }
-async function photoFor(v){
-  if (photoCache[v.id] !== undefined) return photoCache[v.id];
+// Photo details are remembered on the visitor's device for half a day so repeat visits are instant.
+async function photoFor(v, fresh){
+  if (!fresh && photoCache[v.id] !== undefined) return photoCache[v.id];
   return photoCache[v.id] = (async () => {
-    const lib = await loadGoogle(); if (!lib) return null;
     try {
-      let place, pid = store.get("hp_pid_" + v.id, null);
-      if (pid) { place = new lib.Place({ id: pid }); await place.fetchFields({ fields: ["photos"] }); }
-      else {
-        const { places } = await lib.Place.searchByText({
-          textQuery: `${v.name}, ${v.street ? v.street + ", " : ""}${v.suburb} VIC, Australia`,
-          fields: ["id", "photos"], maxResultCount: 1, region: "au",
-          locationBias: { center: { lat: v.lat, lng: v.lng }, radius: 3000 }
-        });
-        place = places && places[0];
-        if (place) store.set("hp_pid_" + v.id, place.id);  // Google allows keeping place IDs
-      }
-      const p = place && place.photos && place.photos[0];
-      if (!p) return null;
+      const k = "hp_ph_" + v.id, saved = store.get(k, null);
+      if (!fresh && saved && Date.now() - saved.t < 432e5) return saved;
+      const pid = await placeIdFor(v); if (!pid) return null;
+      const d = await fetch(`https://places.googleapis.com/v1/places/${pid}?fields=photos&key=${encodeURIComponent(gKey())}`).then(r => r.json());
+      const p = (d.photos || [])[0]; if (!p) return null;
       const a = (p.authorAttributions || [])[0];
-      return { photo: p, by: a ? a.displayName : null, byUri: a ? a.uri : null };
+      const out = { name: p.name, by: a ? a.displayName : null, byUri: a ? a.uri : null, t: Date.now() };
+      store.set(k, out);
+      return out;
     } catch(e){ return null; }
   })();
 }
-async function hydratePhotos(root=document){
-  const slots = $$(".gph[data-gphoto]:not([data-done])", root);
-  if (!slots.length || !(window.HALFPLATE_CONFIG || {}).googleMapsKey) return;
-  await Promise.all(slots.map(async el => {
-    el.dataset.done = "1";
-    const v = byId[el.dataset.gphoto]; if (!v) return;
-    const r = await photoFor(v); if (!r || !el.isConnected) return;
-    const w = +el.dataset.w || 600;
-    const img = new Image(); img.alt = ""; img.loading = "lazy"; img.src = r.photo.getURI({ maxWidth: Math.min(w * 2, 1600) });
-    img.onload = () => el.classList.add("has-photo");
-    el.prepend(img);
-    if (!el.classList.contains("gph-big")) { img.title = `Photo: Google Maps${r.by ? " · " + r.by : ""}`; const g = document.createElement("span"); g.className = "gattr gattr-sm"; g.textContent = "Google"; el.appendChild(g); return; }
-    const cr = document.createElement("span"); cr.className = "gattr";
-    cr.innerHTML = `Google Maps${r.by ? ` · ${r.byUri ? `<a href="${esc(r.byUri)}" target="_blank" rel="noopener">${esc(r.by)}</a>` : esc(r.by)}` : ""}`;
-    el.appendChild(cr);
-  }));
+const photoUrl = (r, w) => `https://places.googleapis.com/v1/${r.name}/media?maxWidthPx=${w}&key=${encodeURIComponent(gKey())}`;
+async function fillPhoto(el, fresh){
+  const v = byId[el.dataset.gphoto]; if (!v) return;
+  const r = await photoFor(v, fresh); if (!r || !el.isConnected) return;
+  const w = +el.dataset.w || 600;
+  const img = new Image(); img.alt = ""; img.decoding = "async";
+  img.onload = () => el.classList.add("has-photo");
+  img.onerror = () => { img.remove(); if (!fresh) fillPhoto(el, true); };  // saved photo expired: get a new one
+  img.src = photoUrl(r, Math.min(w * 2, 1600));
+  el.prepend(img);
+  if (el.querySelector(".gattr")) return;
+  if (!el.classList.contains("gph-big")) { img.title = `Photo: Google Maps${r.by ? " · " + r.by : ""}`; const g = document.createElement("span"); g.className = "gattr gattr-sm"; g.textContent = "Google"; el.appendChild(g); return; }
+  const cr = document.createElement("span"); cr.className = "gattr";
+  cr.innerHTML = `Google Maps${r.by ? ` · ${r.byUri ? `<a href="${esc(r.byUri)}" target="_blank" rel="noopener">${esc(r.by)}</a>` : esc(r.by)}` : ""}`;
+  el.appendChild(cr);
 }
+// Only load photos that are on screen (or about to be).
+const photoIO = "IntersectionObserver" in window
+  ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { photoIO.unobserve(e.target); fillPhoto(e.target); } }), { rootMargin: "400px 0px" })
+  : null;
+function hydratePhotos(root=document){
+  if (!gKey()) return;
+  $$(".gph[data-gphoto]:not([data-done])", root).forEach(el => { el.dataset.done = "1"; photoIO ? photoIO.observe(el) : fillPhoto(el); });
+}
+// Open connections early to the photo and map servers.
+["https://places.googleapis.com", "https://lh3.googleusercontent.com", "https://tiles.openfreemap.org", "https://cdn.jsdelivr.net"].forEach(h => {
+  const l = document.createElement("link"); l.rel = "preconnect"; l.href = h; l.crossOrigin = ""; document.head.appendChild(l);
+});
 new MutationObserver(() => { clearTimeout(window.__hpHyd); window.__hpHyd = setTimeout(() => hydratePhotos(), 60); }).observe(document.getElementById("app"), { childList: true, subtree: true });
 
 /* ---------- routing ---------- */
@@ -289,7 +308,7 @@ function explore(r){
 }
 /* Modern vector map: MapLibre with the free OpenFreeMap "Liberty" style (no key needed).
    Loaded only when a page has a map. */
-const ML_URL = "https://unpkg.com/maplibre-gl@4.7.1/dist/";
+const ML_URL = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/";
 const MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 let mlLoad = null;
 function loadMapLib(){
