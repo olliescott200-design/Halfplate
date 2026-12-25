@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lists – Halfplate</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Cpath d='M16 6a10 10 0 0 1 0 20z' fill='%23C8D96F'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+<meta name="description" content="Lists of Melbourne places for small meals: half parmas, tacos by the each, half tandoori and small pho.">
+<link rel="canonical" href="https://halfplateco.com/lists/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Halfplate">
+<meta property="og:title" content="Lists – Halfplate">
+<meta property="og:description" content="Lists of Melbourne places for small meals: half parmas, tacos by the each, half tandoori and small pho.">
+<meta property="og:url" content="https://halfplateco.com/lists/">
+<meta property="og:image" content="https://images.unsplash.com/photo-1796333735148-8f86c3aaf0ce?auto=format&fit=crop&q=70&w=1200&h=630">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<header class="mast" id="mast">
+  <div class="mast-top shell">
+    <a href="/" class="logo" aria-label="Halfplate home">Halfplate</a>
+    <span class="mast-city">Melbourne</span>
+    <div class="mast-actions">
+      <a href="/add/" class="mast-add">Add a place</a>
+      <button class="mast-menu" id="menuBtn" aria-expanded="false" aria-controls="nav">Menu</button>
+    </div>
+  </div>
+  <nav class="mast-nav" id="nav">
+    <div class="shell">
+      <a href="/explore/" data-nav="explore">Explore</a>
+      <a href="/lists/" data-nav="lists">Lists</a>
+      <a href="/specials/" data-nav="specials">Specials</a>
+      <a href="/how/" data-nav="how">How it works</a>
+      <a href="/business/" data-nav="business">For restaurants</a>
+      <a href="/add/" data-nav="add" class="nav-add">Add a place</a>
+    </div>
+  </nav>
+</header>
+
+<main id="app"><div class="shell page">
+    <div class="page-head"><span class="kicker">The lists</span><h1>Where to eat small</h1><p class="dek">Built from the listings. They grow as new places are added.</p></div>
+    <div class="lists lists4"><a class="list-card" href="/list/half-serves-at-the-pub/"><div class="ph"><img src="https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?auto=format&amp;fit=crop&amp;q=70&amp;w=640" srcset="https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?auto=format&amp;fit=crop&amp;q=70&amp;w=640 1x, https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?auto=format&amp;fit=crop&amp;q=70&amp;w=1280 2x" alt="" loading="lazy"></div>
+    <span class="kicker">Pubs</span><h3>Half parmas and other pub half serves</h3><p>Pubs that put a half serve on the menu, or will do one if you ask. <span class="num">4 places.</span></p></a><a class="list-card" href="/list/tacos-by-the-each/"><div class="ph"><img src="https://images.unsplash.com/photo-1683062332605-4e1209d75346?auto=format&amp;fit=crop&amp;q=70&amp;w=640" srcset="https://images.unsplash.com/photo-1683062332605-4e1209d75346?auto=format&amp;fit=crop&amp;q=70&amp;w=640 1x, https://images.unsplash.com/photo-1683062332605-4e1209d75346?auto=format&amp;fit=crop&amp;q=70&amp;w=1280 2x" alt="" loading="lazy"></div>
+    <span class="kicker">Tacos</span><h3>Tacos by the each: order two and stop</h3><p>Places that sell tacos one at a time, including the weeknight specials. <span class="num">6 places.</span></p></a><a class="list-card" href="/list/half-tandoori-and-small-curries/"><div class="ph"><img src="https://images.unsplash.com/photo-1762922425226-8cfe6987e7b0?auto=format&amp;fit=crop&amp;q=70&amp;w=640" srcset="https://images.unsplash.com/photo-1762922425226-8cfe6987e7b0?auto=format&amp;fit=crop&amp;q=70&amp;w=640 1x, https://images.unsplash.com/photo-1762922425226-8cfe6987e7b0?auto=format&amp;fit=crop&amp;q=70&amp;w=1280 2x" alt="" loading="lazy"></div>
+    <span class="kicker">Indian</span><h3>Half tandoori and smaller Indian plates</h3><p>Half chickens, small counts of momos and samosas sold singly. <span class="num">6 places.</span></p></a><a class="list-card" href="/list/small-pho/"><div class="ph"><img src="https://images.unsplash.com/photo-1711633648895-f5df0336ff55?auto=format&amp;fit=crop&amp;q=70&amp;w=640" srcset="https://images.unsplash.com/photo-1711633648895-f5df0336ff55?auto=format&amp;fit=crop&amp;q=70&amp;w=640 1x, https://images.unsplash.com/photo-1711633648895-f5df0336ff55?auto=format&amp;fit=crop&amp;q=70&amp;w=1280 2x" alt="" loading="lazy"></div>
+    <span class="kicker">Vietnamese</span><h3>Where to get a small bowl of pho</h3><p>Most pho shops do one big size. These don't. <span class="num">3 places.</span></p></a></div>
+  </div></main>
+
+<footer class="foot" id="foot">
+  <div class="shell">
+    <a href="/" class="logo logo-foot">Halfplate</a>
+    <div class="foot-cols">
+      <div><h4>Read</h4><a href="/lists/">Lists</a><a href="/specials/">Specials</a><a href="/explore/">All places</a></div>
+      <div><h4>Help out</h4><a href="/add/">Add a place</a><a href="/how/">How ratings work</a></div>
+      <div><h4>Restaurants</h4><a href="/business/">Get listed</a></div>
+    </div>
+    <p class="foot-small">Halfplate is a food guide, not medical advice. Restaurant photos via Google Maps; other photos via Unsplash. Map © OpenStreetMap contributors. Listings link to their sources; prices change, so check before you go.</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/config.js"></script>
+<script src="/data.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
