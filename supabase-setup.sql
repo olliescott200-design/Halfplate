@@ -66,3 +66,11 @@ create policy "admins delete" on public.submissions
 drop policy if exists "see own admin row" on public.admins;
 create policy "see own admin row" on public.admins
   for select to authenticated using (user_id = auth.uid());
+
+-- Table permissions. Newer Supabase projects don't grant these automatically.
+-- The row rules above still decide WHICH rows each person can see or change.
+grant usage on schema public to anon, authenticated;
+grant select, insert on public.submissions to anon;
+grant select, insert, update, delete on public.submissions to authenticated;
+grant select on public.admins to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;

@@ -1,5 +1,5 @@
 // Halfplate — Melbourne small-meal guide. Plain JS, no build step.
-// Routes: #/  #/explore?q=&near=&f=&sort=  #/place/<id>  #/lists  #/list/<id>  #/specials  #/add  #/business  #/how
+// Routes (real paths): /  /explore/?q=&near=&f=&sort=  /place/<id>/  /lists/  /list/<id>/  /specials/  /add/  /business/  /how/  /admin/
 (function(){
 "use strict";
 
@@ -103,11 +103,15 @@ async function hydratePhotos(root=document){
 new MutationObserver(() => { clearTimeout(window.__hpHyd); window.__hpHyd = setTimeout(() => hydratePhotos(), 60); }).observe(document.getElementById("app"), { childList: true, subtree: true });
 
 /* ---------- routing ---------- */
+// Old "#/..." links are moved to real page addresses, which search engines can index.
+if (location.hash.startsWith("#/")) {
+  const [p, q] = location.hash.slice(2).split("?");
+  location.replace("/" + (p ? p.replace(/\/+$/, "") + "/" : "") + (q ? "?" + q : ""));
+}
 function parse(){
-  const h = location.hash.replace(/^#\/?/, "");
-  const [path, qs] = h.split("?");
+  const path = location.pathname.replace(/^\/+|\/+$/g, "");
   const parts = path.split("/").filter(Boolean);
-  return { page: parts[0] || "home", id: parts[1], params: new URLSearchParams(qs || "") };
+  return { page: parts[0] || "home", id: parts[1], params: new URLSearchParams(location.search) };
 }
 let current = null;
 function route(){
@@ -120,7 +124,7 @@ function route(){
   if (!(r.page === "explore" && current === "explore")) window.scrollTo(0, 0);
   current = r.page;
 }
-window.addEventListener("hashchange", route);
+window.addEventListener("popstate", route);
 const exploreLink = p => {
   const sp = new URLSearchParams();
   if (p.q) sp.set("q", p.q);
@@ -129,14 +133,14 @@ const exploreLink = p => {
   if (p.f && p.f.length) sp.set("f", p.f.join(","));
   if (p.sort && p.sort !== "price") sp.set("sort", p.sort);
   const s = sp.toString();
-  return "#/explore" + (s ? "?" + s : "");
+  return "/explore/" + (s ? "?" + s : "");
 };
 const setTitle = t => document.title = t ? `${t} – Halfplate` : "Halfplate – eat small in Melbourne";
 
 /* ---------- shared pieces ---------- */
 const card = v => {
   const m = cheapest(v);
-  return `<a class="card" href="#/place/${v.id}">
+  return `<a class="card" href="/place/${v.id}/">
     <div class="ph">${vimg(v, 480)}</div>
     <span class="kicker">${esc(v.suburb)} · ${esc(v.cuisine)}</span>
     <h3>${esc(v.name)}</h3>
@@ -145,7 +149,7 @@ const card = v => {
 };
 const listCard = l => {
   const n = VENUES.filter(l.pick).length;
-  return `<a class="list-card" href="#/list/${l.id}"><div class="ph">${img(l.photo, 640)}</div>
+  return `<a class="list-card" href="/list/${l.id}/"><div class="ph">${img(l.photo, 640)}</div>
     <span class="kicker">${esc(l.kicker)}</span><h3>${esc(l.title)}</h3><p>${esc(l.dek)} <span class="num">${n} ${n === 1 ? "place" : "places"}.</span></p></a>`;
 };
 
@@ -157,7 +161,7 @@ function home(){
   $("#app").innerHTML = `
   <div class="shell">
     <section class="lead">
-      <a class="lead-main" href="#/explore">
+      <a class="lead-main" href="/explore/">
         <div class="ph">${img(SITE_PHOTOS.hero, 1100, "A busy Melbourne laneway lined with cafés")}</div>
         <span class="kicker">The guide</span>
         <h1>Eat less, <span class="hl">pay less.</span> Melbourne's best small meals.</h1>
@@ -165,8 +169,8 @@ function home(){
       </a>
       <aside class="lead-side">
         <span class="kicker">The lists</span>
-        ${LISTS.slice(0,3).map(l => `<a class="side-item" href="#/list/${l.id}"><div><span class="kicker mute">${esc(l.kicker)}</span><h3>${esc(l.title)}</h3></div>${img(l.photo, 192)}</a>`).join("")}
-        <div class="side-cta"><h3>Found a good half serve?</h3><p>Tell us where, what you ordered and what it cost.</p><a class="btn dark sm" href="#/add">Add a place</a></div>
+        ${LISTS.slice(0,3).map(l => `<a class="side-item" href="/list/${l.id}/"><div><span class="kicker mute">${esc(l.kicker)}</span><h3>${esc(l.title)}</h3></div>${img(l.photo, 192)}</a>`).join("")}
+        <div class="side-cta"><h3>Found a good half serve?</h3><p>Tell us where, what you ordered and what it cost.</p><a class="btn dark sm" href="/add/">Add a place</a></div>
       </aside>
     </section>
 
@@ -181,7 +185,7 @@ function home(){
     </section>
 
     <section class="block">
-      <div class="sec-head"><h2>Small meals worth knowing</h2><a href="#/explore">All ${VENUES.length} on the map →</a></div>
+      <div class="sec-head"><h2>Small meals worth knowing</h2><a href="/explore/">All ${VENUES.length} on the map →</a></div>
       <div class="grid4">${feature.map(card).join("")}</div>
     </section>
 
@@ -192,13 +196,13 @@ function home(){
 
     <section class="contrib">
       <div><h2>Know where to get half a parma?</h2><p>Every listing starts from a menu or a tip, and gets better when diners add what they ordered and paid. It takes a minute.</p></div>
-      <a class="btn dark" href="#/add">Add a place</a>
+      <a class="btn dark" href="/add/">Add a place</a>
     </section>
   </div>`;
   $("#find").addEventListener("submit", e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    location.hash = exploreLink({ q: fd.get("q").trim(), near: fd.get("near") });
+    location.href = exploreLink({ q: fd.get("q").trim(), near: fd.get("near") });
   });
 }
 
@@ -264,9 +268,9 @@ function explore(r){
   const res = results(q, near, type, f, sort);
   $("#exTitle").textContent = q ? `“${q}”` : `Small meals in ${near || "Melbourne"}`;
   $("#exCount").innerHTML = `<span class="num">${res.length}</span> ${res.length === 1 ? "place" : "places"}` + (q || near || type || f.size ? ` · <button type="button" id="exReset">Clear</button>` : "");
-  if ($("#exReset")) $("#exReset").onclick = () => { location.hash = "#/explore"; };
+  if ($("#exReset")) $("#exReset").onclick = () => { location.href = "/explore/"; };
   $("#exRows").innerHTML = res.length ? res.map(({ v, m }, i) => `
-    <a class="row" href="#/place/${v.id}" data-id="${v.id}">
+    <a class="row" href="/place/${v.id}/" data-id="${v.id}">
       <div class="ph">${vimg(v, 300)}<span class="n num">${i+1}</span></div>
       <div>
         <span class="kicker mute">${esc(v.suburb)} · ${esc(v.cuisine)}</span>
@@ -275,7 +279,7 @@ function explore(r){
         <p class="quote">${esc(v.tip)}</p>
         <div class="meal"><b>${esc(m.name)}</b>${m.note ? ` · ${esc(m.note)}` : ""}${m.when ? ` · ${esc(m.when)}` : ""} · <b class="num">${priceText(m)}</b></div>
       </div>
-    </a>`).join("") : `<div class="empty"><h2>Nothing here yet</h2><p>No places match all of that. Try fewer filters, or <a href="#/add">add one you know</a>.</p></div>`;
+    </a>`).join("") : `<div class="empty"><h2>Nothing here yet</h2><p>No places match all of that. Try fewer filters, or <a href="/add/">add one you know</a>.</p></div>`;
   $$(".row").forEach(el => {
     el.addEventListener("mouseenter", () => mark(el.dataset.id, true));
     el.addEventListener("mouseleave", () => mark(el.dataset.id, false));
@@ -297,7 +301,7 @@ function drawPins(res){
   layer.clearLayers(); pins = {};
   res.forEach(({ v, m }) => {
     const mk = L.marker([v.lat, v.lng], { title: v.name, icon: L.divIcon({ className: "", html: `<span class="pin num" data-pin="${v.id}">${m.price != null ? money(m.price) : "?"}</span>`, iconSize: null }) })
-      .bindPopup(`<a href="#/place/${v.id}">${esc(v.name)}</a><br>${esc(m.name)} · ${priceText(m)}<br><small>${esc(where(v))}</small>`);
+      .bindPopup(`<a href="/place/${v.id}/">${esc(v.name)}</a><br>${esc(m.name)} · ${priceText(m)}<br><small>${esc(where(v))}</small>`);
     mk.on("mouseover", () => mark(v.id, true)); mk.on("mouseout", () => mark(v.id, false));
     mk.addTo(layer); pins[v.id] = mk;
   });
@@ -372,7 +376,7 @@ function place(r){
         <div class="btns">
           <a class="btn dark" href="#reviews" id="toRev">Rate your meal</a>
           <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Directions</a>
-          <a class="btn" href="#/add?update=${v.id}">Suggest an edit</a>
+          <a class="btn" href="/add/?update=${v.id}">Suggest an edit</a>
         </div>
       </aside>
     </div>
@@ -416,11 +420,11 @@ function list(r){
     <div class="page-head" style="border-bottom:0;margin-bottom:8px"><span class="kicker">${esc(l.kicker)}</span><h1 style="text-transform:none">${esc(l.title)}</h1><p class="dek">${esc(l.dek)}</p></div>
     ${vs.map((v,i) => { const m = cheapest(v); return `<article class="entry">
       <div class="no num">${String(i+1).padStart(2,"0")}</div>
-      <div><span class="kicker">${esc(v.suburb)} · ${esc(v.cuisine)}</span><h2><a href="#/place/${v.id}">${esc(v.name)}</a></h2>
+      <div><span class="kicker">${esc(v.suburb)} · ${esc(v.cuisine)}</span><h2><a href="/place/${v.id}/">${esc(v.name)}</a></h2>
         <p>${esc(v.tip)}</p>
         <div class="order">Order: <b>${esc(m.name)}</b>${m.note ? ` (${esc(m.note.toLowerCase())})` : ""}${m.when ? ` · ${esc(m.when)}` : ""} · <b class="num">${priceText(m)}</b></div>
         <p class="fine">Source: ${srcLink(v)}</p></div>
-      <a class="ph" href="#/place/${v.id}">${vimg(v, 680)}</a>
+      <a class="ph" href="/place/${v.id}/">${vimg(v, 680)}</a>
     </article>`; }).join("")}
   </div>`;
 }
@@ -431,7 +435,7 @@ function specials(){
   const deals = VENUES.flatMap(v => v.meals.filter(m => m.when && m.price != null).map(m => ({ v, m })));
   $("#app").innerHTML = `<div class="shell page">
     <div class="page-head"><span class="kicker">Deals</span><h1>Small-meal specials</h1><p class="dek">Day and time specials that suit a smaller appetite. Check the source before you go.</p></div>
-    ${deals.map(({ v, m }) => `<a class="deal" href="#/place/${v.id}"><span class="deal-ph">${vimg(v, 400)}</span>
+    ${deals.map(({ v, m }) => `<a class="deal" href="/place/${v.id}/"><span class="deal-ph">${vimg(v, 400)}</span>
       <div><span class="kicker mute">${esc(v.name)} · ${esc(v.suburb)}</span><h2>${esc(m.name)}</h2><p>${esc(m.when)}${m.note ? " · " + esc(m.note) : ""}</p></div>
       <div class="pr num">${money(m.price)}${m.full ? `<s>${money(m.full)}</s>` : ""}</div></a>`).join("")}
   </div>`;
@@ -477,7 +481,7 @@ function add(r){
   $("#app").innerHTML = `<div class="shell page">
     <div class="page-head"><span class="kicker">Help build the guide</span><h1>${u ? "Suggest an edit" : "Add a place"}</h1>
       <p class="dek">${u ? `What's changed at ${esc(u.name)}? Prices, sizes, days, anything.` : "Somewhere that'll do a half serve, a small bowl or an entrée as a main? Tell us. Every place is checked and approved before it goes up."}</p></div>
-    <div class="thanks" id="done" hidden>Thanks, got it. It'll appear on Halfplate once it's been checked and approved. <a href="#/explore">Back to the guide</a></div>
+    <div class="thanks" id="done" hidden>Thanks, got it. It'll appear on Halfplate once it's been checked and approved. <a href="/explore/">Back to the guide</a></div>
     <form class="form" id="addForm" novalidate>
       <div class="two">
         <label>Restaurant <input type="text" name="name" required maxlength="120" value="${u ? esc(u.name) : ""}"></label>
@@ -640,7 +644,7 @@ function business(){
         <tr class="price"><td>Per month</td><td class="num">$0</td><td class="num">$49</td></tr>
       </tbody>
     </table>
-    <p style="margin-top:28px"><a class="btn dark" href="#/add">List your restaurant</a></p>
+    <p style="margin-top:28px"><a class="btn dark" href="/add/">List your restaurant</a></p>
   </div>`;
 }
 function how(){
@@ -658,13 +662,14 @@ function how(){
 }
 function notFound(){
   setTitle("Not found");
-  $("#app").innerHTML = `<div class="shell page"><div class="page-head"><h1>Not here</h1><p class="dek">That page doesn't exist. <a href="#/">Back to the guide</a>.</p></div></div>`;
+  $("#app").innerHTML = `<div class="shell page"><div class="page-head"><h1>Not here</h1><p class="dek">That page doesn't exist. <a href="/">Back to the guide</a>.</p></div></div>`;
 }
 
 $("#menuBtn").addEventListener("click", () => {
   const n = $("#nav"); n.classList.toggle("open");
   $("#menuBtn").setAttribute("aria-expanded", n.classList.contains("open"));
 });
+$("#app").innerHTML = ""; // drop the pre-rendered copy (for search engines) and draw the live page
 route();
 loadApproved().then(() => { if (current !== "admin" && current !== "add") route(); });
 })();
