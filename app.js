@@ -95,7 +95,7 @@ async function hydratePhotos(root=document){
     const img = new Image(); img.alt = ""; img.loading = "lazy"; img.src = r.photo.getURI({ maxWidth: Math.min(w * 2, 1600) });
     img.onload = () => el.classList.add("has-photo");
     el.prepend(img);
-    if (!el.classList.contains("gph-big")) { img.title = `Photo: Google Maps${r.by ? " · " + r.by : ""}`; return; }
+    if (!el.classList.contains("gph-big")) { img.title = `Photo: Google Maps${r.by ? " · " + r.by : ""}`; const g = document.createElement("span"); g.className = "gattr gattr-sm"; g.textContent = "Google"; el.appendChild(g); return; }
     const cr = document.createElement("span"); cr.className = "gattr";
     cr.innerHTML = `Google Maps${r.by ? ` · ${r.byUri ? `<a href="${esc(r.byUri)}" target="_blank" rel="noopener">${esc(r.by)}</a>` : esc(r.by)}` : ""}`;
     el.appendChild(cr);
