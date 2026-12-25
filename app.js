@@ -1,5 +1,5 @@
 // Halfplate — Melbourne small-meal guide. Plain JS, no build step.
-// Routes (real paths): /  /explore/?q=&near=&f=&sort=  /place/<id>/  /lists/  /list/<id>/  /specials/  /add/  /business/  /how/  /admin/
+// Routes (real paths): /  /explore/?q=&near=&f=&sort=  /place/<id>/  /lists/  /list/<id>/  /specials/  /add/  /how/  /admin/
 (function(){
 "use strict";
 
@@ -95,6 +95,7 @@ async function hydratePhotos(root=document){
     const img = new Image(); img.alt = ""; img.loading = "lazy"; img.src = r.photo.getURI({ maxWidth: Math.min(w * 2, 1600) });
     img.onload = () => el.classList.add("has-photo");
     el.prepend(img);
+    if (!el.classList.contains("gph-big")) { img.title = `Photo: Google Maps${r.by ? " · " + r.by : ""}`; return; }
     const cr = document.createElement("span"); cr.className = "gattr";
     cr.innerHTML = `Google Maps${r.by ? ` · ${r.byUri ? `<a href="${esc(r.byUri)}" target="_blank" rel="noopener">${esc(r.by)}</a>` : esc(r.by)}` : ""}`;
     el.appendChild(cr);
@@ -116,7 +117,7 @@ function parse(){
 let current = null;
 function route(){
   const r = parse();
-  const pages = { home, explore, place, lists, list, specials, add, business, how, admin };
+  const pages = { home, explore, place, lists, list, specials, add, how, admin };
   document.body.classList.toggle("explore-page", r.page === "explore");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === r.page || (r.page === "list" && a.dataset.nav === "lists") || (r.page === "place" && a.dataset.nav === "explore")));
   $("#nav").classList.remove("open"); $("#menuBtn").setAttribute("aria-expanded", "false");
@@ -627,26 +628,6 @@ async function admAction(card, act, x){
   admin();
 }
 
-function business(){
-  setTitle("For restaurants");
-  $("#app").innerHTML = `<div class="shell page">
-    <div class="page-head"><span class="kicker">For restaurants</span><h1>Smaller appetites, regular customers</h1>
-      <p class="dek">More Melburnians are on GLP-1 medications and eating half what they used to. They still go out. They just look for places that will serve them less, and charge them less. Listing is free.</p></div>
-    <table class="compare">
-      <thead><tr><th></th><th>Free</th><th>Verified</th></tr></thead>
-      <tbody>
-        <tr><td>Your small meals and prices on the map</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Diner ratings and reviews</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Update your menu any time</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Verified tag on your listing</td><td></td><td>✓</td></tr>
-        <tr><td>Deals on the Specials page</td><td></td><td>✓</td></tr>
-        <tr><td>Monthly views report</td><td></td><td>✓</td></tr>
-        <tr class="price"><td>Per month</td><td class="num">$0</td><td class="num">$49</td></tr>
-      </tbody>
-    </table>
-    <p style="margin-top:28px"><a class="btn dark" href="/add/">List your restaurant</a></p>
-  </div>`;
-}
 function how(){
   setTitle("How it works");
   $("#app").innerHTML = `<div class="shell page">
@@ -669,6 +650,7 @@ $("#menuBtn").addEventListener("click", () => {
   const n = $("#nav"); n.classList.toggle("open");
   $("#menuBtn").setAttribute("aria-expanded", n.classList.contains("open"));
 });
+document.querySelectorAll('a[href="/business/"]').forEach(x => (x.closest("footer div") && x.closest("footer div").querySelectorAll("a").length === 1 ? x.closest("footer div") : x).remove());
 $("#app").innerHTML = ""; // drop the pre-rendered copy (for search engines) and draw the live page
 route();
 loadApproved().then(() => { if (current !== "admin" && current !== "add") route(); });
