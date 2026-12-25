@@ -245,7 +245,7 @@ function explore(r){
         <div id="exRows"></div>
         <p class="ex-note">Every listing links to its source. Prices change, so check before you go. Map pins are approximate.</p>
       </div>
-      <div class="ex-map"><div id="map"></div></div>
+      <div class="ex-map"><div id="map"></div><div class="map-card" id="mapCard" hidden></div></div>
       <button class="map-toggle" id="mapToggle" type="button">Show map</button>
     </div>`;
     const read = () => ({ q: $("#exq").value.trim(), near: $("#exnear").value, type: $("#extype").value, sort: $("#exsort").value, f: $$("#exFilters input:checked").map(i => i.value) });
@@ -257,7 +257,7 @@ function explore(r){
     $("#mapToggle").addEventListener("click", () => {
       const x = $("#explore"); x.classList.toggle("map-on");
       $("#mapToggle").textContent = x.classList.contains("map-on") ? "Show list" : "Show map";
-      if (map) setTimeout(() => { map.invalidateSize(); fit(); }, 30);
+      if (map) setTimeout(() => { map.resize(); fit(); }, 30);
     });
     initMap();
   }
@@ -287,43 +287,92 @@ function explore(r){
   });
   drawPins(res);
 }
-const tiles = () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-});
+/* Modern vector map: MapLibre with the free OpenFreeMap "Liberty" style (no key needed).
+   Loaded only when a page has a map. */
+const ML_URL = "https://unpkg.com/maplibre-gl@4.7.1/dist/";
+const MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+let mlLoad = null;
+function loadMapLib(){
+  if (window.maplibregl) return Promise.resolve(window.maplibregl);
+  return mlLoad || (mlLoad = new Promise((ok, fail) => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = ML_URL + "maplibre-gl.css"; document.head.appendChild(css);
+    const s = document.createElement("script"); s.src = ML_URL + "maplibre-gl.js";
+    s.onload = () => ok(window.maplibregl); s.onerror = () => { mlLoad = null; fail(); };
+    document.head.appendChild(s);
+  }));
+}
+function dotEl(id, on){
+  const wrap = document.createElement("div"); wrap.className = "pin-wrap";
+  wrap.innerHTML = `<span class="pin${on ? " on" : ""}"${id ? ` data-pin="${esc(id)}"` : ""}></span>`;
+  return wrap;
+}
+let lastRes = [];
 function initMap(){
-  if (typeof L === "undefined") { map = null; return; }
-  map = L.map("map").setView([-37.81, 144.96], 11);
-  tiles().addTo(map);
-  layer = L.layerGroup().addTo(map);
-  // On phones the map starts hidden; when it appears, resize it and zoom to show every place.
-  let wasHidden = true;
-  new ResizeObserver(() => {
-    const hidden = !$("#map") || $("#map").clientWidth === 0;
-    if (!hidden && wasHidden) { map.invalidateSize(); fit(); }
-    wasHidden = hidden;
-  }).observe($("#map"));
+  if (map) { try { map.remove(); } catch(e){} map = null; }
+  pins = {};
+  const box = $("#map"); if (!box) return;
+  loadMapLib().then(ml => {
+    if (!box.isConnected) return;
+    map = new ml.Map({ container: box, style: MAP_STYLE, center: [144.96, -37.81], zoom: 10.5, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new ml.NavigationControl({ showCompass: false }), "top-left");
+    map.on("click", closeCard);
+    // On phones the map starts hidden; when it appears, resize it and zoom to show every place.
+    let wasHidden = true;
+    new ResizeObserver(() => {
+      const hidden = box.clientWidth === 0;
+      if (map) map.resize();
+      if (!hidden && wasHidden) fit();
+      wasHidden = hidden;
+    }).observe(box);
+    drawPins(lastRes);
+  }).catch(() => {});
 }
 function drawPins(res){
-  if (!map) return;
-  layer.clearLayers(); pins = {};
+  lastRes = res;
+  if (!map || !window.maplibregl) return;
+  Object.values(pins).forEach(p => p.remove()); pins = {};
+  closeCard();
   res.forEach(({ v, m }) => {
-    const mk = L.marker([v.lat, v.lng], { title: v.name, icon: L.divIcon({ className: "", html: `<span class="pin" data-pin="${v.id}"></span>`, iconSize: null }) })
-      .bindPopup(`<a href="/place/${v.id}/">${esc(v.name)}</a><br>${esc(m.name)} · ${priceText(m)}<br><small>${esc(where(v))}</small>`);
-    mk.on("mouseover", () => mark(v.id, true)); mk.on("mouseout", () => mark(v.id, false));
-    mk.addTo(layer); pins[v.id] = mk;
+    const el = dotEl(v.id);
+    el.setAttribute("role", "button"); el.setAttribute("aria-label", v.name); el.title = v.name;
+    el.addEventListener("click", e => { e.stopPropagation(); openCard(v, m); });
+    el.addEventListener("mouseenter", () => mark(v.id, true));
+    el.addEventListener("mouseleave", () => mark(v.id, false));
+    pins[v.id] = new maplibregl.Marker({ element: el }).setLngLat([v.lng, v.lat]).addTo(map);
   });
   fit();
 }
 function fit(){
-  const pts = Object.values(pins).map(m => m.getLatLng());
-  if (!map || !pts.length) return;
-  pts.length === 1 ? map.setView(pts[0], 14) : map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 14 });
+  const pts = Object.values(pins).map(p => p.getLngLat());
+  if (!map || !pts.length || !$("#map") || !$("#map").clientWidth) return;
+  if (pts.length === 1) return map.jumpTo({ center: pts[0], zoom: 14 });
+  const b = new maplibregl.LngLatBounds(pts[0], pts[0]); pts.forEach(p => b.extend(p));
+  map.fitBounds(b, { padding: 56, maxZoom: 14, duration: 0 });
+}
+function openCard(v, m){
+  const c = $("#mapCard"); if (!c) return;
+  $$(".pin.sel").forEach(p => p.classList.remove("sel"));
+  const p = $(`[data-pin="${v.id}"]`); if (p) p.classList.add("sel");
+  Object.entries(pins).forEach(([id, mk]) => mk.getElement().style.zIndex = id === v.id ? 10 : "");
+  c.innerHTML = `<a class="mc-link" href="/place/${v.id}/">
+      <div class="mc-ph">${vimg(v, 240)}</div>
+      <div class="mc-body"><span class="kicker mute">${esc(v.suburb)} · ${esc(v.cuisine)}</span>
+        <h3>${esc(v.name)}</h3>
+        <p><b>${esc(m.name)}</b>${m.note ? ` · ${esc(m.note)}` : ""}</p>
+        <p class="mc-price">${priceText(m)}</p></div>
+    </a><button class="mc-x" type="button" aria-label="Close">×</button>`;
+  c.hidden = false;
+  c.querySelector(".mc-x").addEventListener("click", closeCard);
+}
+function closeCard(){
+  const c = $("#mapCard"); if (c) c.hidden = true;
+  $$(".pin.sel").forEach(p => p.classList.remove("sel"));
 }
 function mark(id, on){
   const a = $(`.row[data-id="${id}"]`); if (a) a.classList.toggle("on", on);
   const p = $(`[data-pin="${id}"]`); if (p) p.classList.toggle("on", on);
-  if (pins[id]) pins[id].setZIndexOffset(on ? 1000 : 0);
+  if (pins[id]) pins[id].getElement().style.zIndex = on ? 10 : "";
 }
 
 /* ---------- place ---------- */
@@ -389,11 +438,12 @@ function place(r){
       </aside>
     </div>
   </div>`;
-  if (typeof L !== "undefined") {
-    const mm = L.map("mini", { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false }).setView([v.lat, v.lng], 14);
-    tiles().addTo(mm);
-    L.marker([v.lat, v.lng], { icon: L.divIcon({ className: "", html: `<span class="pin on"></span>`, iconSize: null }) }).addTo(mm);
-  }
+  const miniBox = $("#mini");
+  loadMapLib().then(ml => {
+    const box = miniBox; if (!box || !box.isConnected) return;
+    const mm = new ml.Map({ container: box, style: MAP_STYLE, center: [v.lng, v.lat], zoom: 14.5, interactive: false, attributionControl: { compact: true } });
+    new ml.Marker({ element: dotEl(null, true) }).setLngLat([v.lng, v.lat]).addTo(mm);
+  }).catch(() => {});
   $("#toRev").addEventListener("click", e => { e.preventDefault(); $("#reviews").scrollIntoView({ behavior: "smooth" }); });
   let n = 0;
   $("#starsIn").addEventListener("click", e => {
