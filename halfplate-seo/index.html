@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Halfplate – eat small in Melbourne</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Cpath d='M16 6a10 10 0 0 1 0 20z' fill='%23C8D96F'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+<meta name="description" content="Find Melbourne restaurants that do half serves, small bowls, tacos by the each and lunch-size meals, with prices. A guide for people who eat less, including GLP-1 users.">
+<link rel="canonical" href="https://halfplateco.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Halfplate">
+<meta property="og:title" content="Halfplate – eat small in Melbourne">
+<meta property="og:description" content="Find Melbourne restaurants that do half serves, small bowls, tacos by the each and lunch-size meals, with prices. A guide for people who eat less, including GLP-1 users.">
+<meta property="og:url" content="https://halfplateco.com/">
+<meta property="og:image" content="https://images.unsplash.com/photo-1796333735148-8f86c3aaf0ce?auto=format&fit=crop&q=70&w=1200&h=630">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<header class="mast" id="mast">
+  <div class="mast-top shell">
+    <a href="/" class="logo" aria-label="Halfplate home">Halfplate</a>
+    <span class="mast-city">Melbourne</span>
+    <div class="mast-actions">
+      <a href="/add/" class="mast-add">Add a place</a>
+      <button class="mast-menu" id="menuBtn" aria-expanded="false" aria-controls="nav">Menu</button>
+    </div>
+  </div>
+  <nav class="mast-nav" id="nav">
+    <div class="shell">
+      <a href="/explore/" data-nav="explore">Explore</a>
+      <a href="/lists/" data-nav="lists">Lists</a>
+      <a href="/specials/" data-nav="specials">Specials</a>
+      <a href="/how/" data-nav="how">How it works</a>
+      <a href="/business/" data-nav="business">For restaurants</a>
+      <a href="/add/" data-nav="add" class="nav-add">Add a place</a>
+    </div>
+  </nav>
+</header>
+
+<main id="app">
+  <div class="shell">
+    <section class="lead">
+      <a class="lead-main" href="/explore/">
+        <div class="ph"><img src="https://images.unsplash.com/photo-1796333735148-8f86c3aaf0ce?auto=format&amp;fit=crop&amp;q=70&amp;w=1100" srcset="https://images.unsplash.com/photo-1796333735148-8f86c3aaf0ce?auto=format&amp;fit=crop&amp;q=70&amp;w=1100 1x, https://images.unsplash.com/photo-1796333735148-8f86c3aaf0ce?auto=format&amp;fit=crop&amp;q=70&amp;w=2200 2x" alt="A busy Melbourne laneway lined with cafés" loading="lazy"></div>
+        <span class="kicker">The guide</span>
+        <h1>Eat less, <span class="hl">pay less.</span> Melbourne's best small meals.</h1>
+        <p class="dek">Half parmas, small pho, tacos by the each and half tandoori. Where to find them, what to ask for, and what it'll cost.</p>
+      </a>
+      <aside class="lead-side">
+        <span class="kicker">The lists</span>
+        <a class="side-item" href="/list/half-serves-at-the-pub/"><div><span class="kicker mute">Pubs</span><h3>Half parmas and other pub half serves</h3></div><img src="https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?auto=format&amp;fit=crop&amp;q=70&amp;w=192" srcset="https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?auto=format&amp;fit=crop&amp;q=70&amp;w=192 1x, https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?auto=format&amp;fit=crop&amp;q=70&amp;w=384 2x" alt="" loading="lazy"></a><a class="side-item" href="/list/tacos-by-the-each/"><div><span class="kicker mute">Tacos</span><h3>Tacos by the each: order two and stop</h3></div><img src="https://images.unsplash.com/photo-1683062332605-4e1209d75346?auto=format&amp;fit=crop&amp;q=70&amp;w=192" srcset="https://images.unsplash.com/photo-1683062332605-4e1209d75346?auto=format&amp;fit=crop&amp;q=70&amp;w=192 1x, https://images.unsplash.com/photo-1683062332605-4e1209d75346?auto=format&amp;fit=crop&amp;q=70&amp;w=384 2x" alt="" loading="lazy"></a><a class="side-item" href="/list/half-tandoori-and-small-curries/"><div><span class="kicker mute">Indian</span><h3>Half tandoori and smaller Indian plates</h3></div><img src="https://images.unsplash.com/photo-1762922425226-8cfe6987e7b0?auto=format&amp;fit=crop&amp;q=70&amp;w=192" srcset="https://images.unsplash.com/photo-1762922425226-8cfe6987e7b0?auto=format&amp;fit=crop&amp;q=70&amp;w=192 1x, https://images.unsplash.com/photo-1762922425226-8cfe6987e7b0?auto=format&amp;fit=crop&amp;q=70&amp;w=384 2x" alt="" loading="lazy"></a>
+        <div class="side-cta"><h3>Found a good half serve?</h3><p>Tell us where, what you ordered and what it cost.</p><a class="btn dark sm" href="/add/">Add a place</a></div>
+      </aside>
+    </section>
+
+    <section class="find">
+      <form id="find" role="search">
+        <label class="t" for="fq">Find a small meal</label>
+        <input id="fq" name="q" placeholder="Parma, pho, tacos, a suburb…">
+        <select name="near" aria-label="Suburb"><option value="">All of Melbourne</option><option>Melbourne CBD</option><option>North Melbourne</option><option>West Melbourne</option><option>Carlton</option><option>Fitzroy</option><option>Brunswick East</option><option>Richmond</option><option>South Melbourne</option><option>St Kilda</option><option>Footscray</option><option>Altona</option><option>Balwyn</option><option>Truganina</option></select>
+        <button type="submit">Search</button>
+      </form>
+      <div class="quick"><span>Popular:</span><a href="/explore/?f=half">Half serves</a><a href="/explore/?f=each">By the piece</a><a href="/explore/?f=cheap">Under $15</a><a href="/explore/?type=Pub">Pubs</a><a href="/explore/?type=Indian">Indian</a></div>
+    </section>
+
+    <section class="block">
+      <div class="sec-head"><h2>Small meals worth knowing</h2><a href="/explore/">All 20 on the map →</a></div>
+      <div class="grid4"><a class="card" href="/place/town-hall-hotel-north-melbourne/">
+    <div class="ph"><span class="gph" data-gphoto="town-hall-hotel-north-melbourne" data-w="480" data-done="1"><span class="gph-fallback"><b>Town Hall Hotel</b><small>Pub · North Melbourne</small></span></span></div>
+    <span class="kicker">North Melbourne · Pub</span>
+    <h3>Town Hall Hotel</h3>
+    <p>Taco, each, on corn tortilla. <b>$8</b></p>
+  </a><a class="card" href="/place/curry-vault/">
+    <div class="ph"><span class="gph" data-gphoto="curry-vault" data-w="480" data-done="1"><span class="gph-fallback"><b>Curry Vault</b><small>Indian · Melbourne CBD</small></span></span></div>
+    <span class="kicker">Melbourne CBD · Indian</span>
+    <h3>Curry Vault</h3>
+    <p>Chicken momo, 6 pieces. <b>$13.90</b> <span class="was">(full $22.90)</span></p>
+  </a><a class="card" href="/place/saigon-square/">
+    <div class="ph"><span class="gph" data-gphoto="saigon-square" data-w="480" data-done="1"><span class="gph-fallback"><b>Saigon Square</b><small>Vietnamese · Melbourne CBD</small></span></span></div>
+    <span class="kicker">Melbourne CBD · Vietnamese</span>
+    <h3>Saigon Square</h3>
+    <p>Pho, small bowl. <b>$10.99</b></p>
+  </a><a class="card" href="/place/gertrude-hotel/">
+    <div class="ph"><span class="gph" data-gphoto="gertrude-hotel" data-w="480" data-done="1"><span class="gph-fallback"><b>Gertrude Hotel</b><small>Pub · Fitzroy</small></span></span></div>
+    <span class="kicker">Fitzroy · Pub</span>
+    <h3>Gertrude Hotel</h3>
+    <p>Half chicken parma with fries, workers' lunch (Thu–Fri, 12–3pm). <b>$21</b></p>
+  </a><a class="card" href="/place/jai-ho-richmond/">
+    <div class="ph"><span class="gph" data-gphoto="jai-ho-richmond" data-w="480" data-done="1"><span class="gph-fallback"><b>Jai Ho</b><small>Indian · Richmond</small></span></span></div>
+    <span class="kicker">Richmond · Indian</span>
+    <h3>Jai Ho</h3>
+    <p>Tandoori chicken, half, 4 pieces. <b>$15</b> <span class="was">(full $30)</span></p>
+  </a><a class="card" href="/place/taquito-carlton/">
+    <div class="ph"><span class="gph" data-gphoto="taquito-carlton" data-w="480" data-done="1"><span class="gph-fallback"><b>Taquito</b><small>Mexican · Carlton</small></span></span></div>
+    <span class="kicker">Carlton · Mexican</span>
+    <h3>Taquito</h3>
+    <p>Tacos, $5 tacos (monday special) (Mon, 12–9pm). <b>$5</b></p>
+  </a><a class="card" href="/place/altona-sports-club/">
+    <div class="ph"><span class="gph" data-gphoto="altona-sports-club" data-w="480" data-done="1"><span class="gph-fallback"><b>Altona Sports Club</b><small>Club bistro · Altona</small></span></span></div>
+    <span class="kicker">Altona · Club bistro</span>
+    <h3>Altona Sports Club</h3>
+    <p>Chicken schnitzel, bar menu, smaller than the bistro serve. <b>$20</b></p>
+  </a><a class="card" href="/place/namaste-melbourne/">
+    <div class="ph"><span class="gph" data-gphoto="namaste-melbourne" data-w="480" data-done="1"><span class="gph-fallback"><b>Namaste Melbourne</b><small>Indian · Truganina</small></span></span></div>
+    <span class="kicker">Truganina · Indian</span>
+    <h3>Namaste Melbourne</h3>
+    <p>Tandoori chicken, half. <b>$14.98</b> <span class="was">(full $25.98)</span></p>
+  </a></div>
+    </section>
+
+    <section class="block">
+      <div class="sec-head"><h2>By suburb</h2></div>
+      <div class="suburbs"><a href="/explore/?near=Melbourne+CBD"><b>Melbourne CBD</b><span class="num">6 places</span></a><a href="/explore/?near=North+Melbourne"><b>North Melbourne</b><span class="num">2 places</span></a><a href="/explore/?near=West+Melbourne"><b>West Melbourne</b><span class="num">1 place</span></a><a href="/explore/?near=Carlton"><b>Carlton</b><span class="num">2 places</span></a><a href="/explore/?near=Fitzroy"><b>Fitzroy</b><span class="num">1 place</span></a><a href="/explore/?near=Richmond"><b>Richmond</b><span class="num">2 places</span></a><a href="/explore/?near=South+Melbourne"><b>South Melbourne</b><span class="num">1 place</span></a><a href="/explore/?near=St+Kilda"><b>St Kilda</b><span class="num">1 place</span></a><a href="/explore/?near=Footscray"><b>Footscray</b><span class="num">1 place</span></a><a href="/explore/?near=Altona"><b>Altona</b><span class="num">1 place</span></a><a href="/explore/?near=Balwyn"><b>Balwyn</b><span class="num">1 place</span></a><a href="/explore/?near=Truganina"><b>Truganina</b><span class="num">1 place</span></a></div>
+    </section>
+
+    <section class="contrib">
+      <div><h2>Know where to get half a parma?</h2><p>Every listing starts from a menu or a tip, and gets better when diners add what they ordered and paid. It takes a minute.</p></div>
+      <a class="btn dark" href="/add/">Add a place</a>
+    </section>
+  </div></main>
+
+<footer class="foot" id="foot">
+  <div class="shell">
+    <a href="/" class="logo logo-foot">Halfplate</a>
+    <div class="foot-cols">
+      <div><h4>Read</h4><a href="/lists/">Lists</a><a href="/specials/">Specials</a><a href="/explore/">All places</a></div>
+      <div><h4>Help out</h4><a href="/add/">Add a place</a><a href="/how/">How ratings work</a></div>
+      <div><h4>Restaurants</h4><a href="/business/">Get listed</a></div>
+    </div>
+    <p class="foot-small">Halfplate is a food guide, not medical advice. Restaurant photos via Google Maps; other photos via Unsplash. Map © OpenStreetMap contributors. Listings link to their sources; prices change, so check before you go.</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/config.js"></script>
+<script src="/data.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
