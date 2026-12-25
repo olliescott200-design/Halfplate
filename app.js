@@ -45,7 +45,7 @@ const mealLine = m => `${esc(m.name)}${m.note ? `, ${esc(m.note.toLowerCase())}`
    With a Google Maps key in config.js, each listing shows the restaurant's own photo
    from Google, with the photographer credit Google requires. Without a key, a clean
    name tile is shown instead. Photos are never copied or stored, only shown. */
-const vimg = (v, w, big) => `<span class="gph${big ? " gph-big" : ""}" data-gphoto="${esc(v.id)}" data-w="${w}"><span class="gph-fallback"><b>${esc(v.name)}</b><small>${esc(v.cuisine)} · ${esc(v.suburb)}</small></span></span>`;
+const vimg = (v, w, big) => `<span class="gph${big ? " gph-big" : ""}${gKey() ? " gph-wait" : ""}" data-gphoto="${esc(v.id)}" data-w="${w}"><span class="gph-fallback"><b>${esc(v.name)}</b><small>${esc(v.cuisine)} · ${esc(v.suburb)}</small></span></span>`;
 const photoCache = {};
 const gKey = () => (window.HALFPLATE_CONFIG || {}).googleMapsKey;
 // Google place IDs for the listed venues, looked up once in advance (Google allows keeping place IDs).
@@ -95,11 +95,11 @@ async function photoFor(v, fresh){
 const photoUrl = (r, w) => `https://places.googleapis.com/v1/${r.name}/media?maxWidthPx=${w}&key=${encodeURIComponent(gKey())}`;
 async function fillPhoto(el, fresh){
   const v = byId[el.dataset.gphoto]; if (!v) return;
-  const r = await photoFor(v, fresh); if (!r || !el.isConnected) return;
+  const r = await photoFor(v, fresh); if (!r || !el.isConnected) { el.classList.remove("gph-wait"); return; }
   const w = +el.dataset.w || 600;
   const img = new Image(); img.alt = ""; img.decoding = "async";
-  img.onload = () => el.classList.add("has-photo");
-  img.onerror = () => { img.remove(); if (!fresh) fillPhoto(el, true); };  // saved photo expired: get a new one
+  img.onload = () => { el.classList.add("has-photo"); el.classList.remove("gph-wait"); };
+  img.onerror = () => { img.remove(); if (!fresh) fillPhoto(el, true); else el.classList.remove("gph-wait"); };  // saved photo expired: get a new one
   img.src = photoUrl(r, Math.min(w * 2, 1600));
   el.prepend(img);
   if (el.querySelector(".gattr")) return;
