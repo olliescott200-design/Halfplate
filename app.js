@@ -40,6 +40,68 @@ const rating = v => { const s = score(v), n = reviewsFor(v.id).length;
   return s != null ? `<span class="rate">${bubbles(s)} <b class="num">${s.toFixed(1)}</b> <span class="num">${n} ${n === 1 ? "rating" : "ratings"}</span></span>` : `<span class="rate">Not rated yet</span>`; };
 const mealLine = m => `${esc(m.name)}${m.note ? `, ${esc(m.note.toLowerCase())}` : ""}${m.when ? ` (${esc(m.when)})` : ""}`;
 
+
+/* ---------- restaurant photos (Google Places) ----------
+   With a Google Maps key in config.js, each listing shows the restaurant's own photo
+   from Google, with the photographer credit Google requires. Without a key, a clean
+   name tile is shown instead. Photos are never copied or stored, only shown. */
+const vimg = (v, w, big) => `<span class="gph${big ? " gph-big" : ""}" data-gphoto="${esc(v.id)}" data-w="${w}"><span class="gph-fallback"><b>${esc(v.name)}</b><small>${esc(v.cuisine)} · ${esc(v.suburb)}</small></span></span>`;
+let gPlaces = null, gLoading = null;
+const photoCache = {};
+function loadGoogle(){
+  const key = (window.HALFPLATE_CONFIG || {}).googleMapsKey;
+  if (!key) return Promise.resolve(null);
+  if (gLoading) return gLoading;
+  gLoading = new Promise(res => {
+    window.__hpGoogleReady = async () => { try { gPlaces = await google.maps.importLibrary("places"); res(gPlaces); } catch(e){ res(null); } };
+    const s = document.createElement("script");
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&callback=__hpGoogleReady`;
+    s.async = true; s.onerror = () => res(null);
+    document.head.appendChild(s);
+  });
+  return gLoading;
+}
+async function photoFor(v){
+  if (photoCache[v.id] !== undefined) return photoCache[v.id];
+  return photoCache[v.id] = (async () => {
+    const lib = await loadGoogle(); if (!lib) return null;
+    try {
+      let place, pid = store.get("hp_pid_" + v.id, null);
+      if (pid) { place = new lib.Place({ id: pid }); await place.fetchFields({ fields: ["photos"] }); }
+      else {
+        const { places } = await lib.Place.searchByText({
+          textQuery: `${v.name}, ${v.street ? v.street + ", " : ""}${v.suburb} VIC, Australia`,
+          fields: ["id", "photos"], maxResultCount: 1, region: "au",
+          locationBias: { center: { lat: v.lat, lng: v.lng }, radius: 3000 }
+        });
+        place = places && places[0];
+        if (place) store.set("hp_pid_" + v.id, place.id);  // Google allows keeping place IDs
+      }
+      const p = place && place.photos && place.photos[0];
+      if (!p) return null;
+      const a = (p.authorAttributions || [])[0];
+      return { photo: p, by: a ? a.displayName : null, byUri: a ? a.uri : null };
+    } catch(e){ return null; }
+  })();
+}
+async function hydratePhotos(root=document){
+  const slots = $$(".gph[data-gphoto]:not([data-done])", root);
+  if (!slots.length || !(window.HALFPLATE_CONFIG || {}).googleMapsKey) return;
+  await Promise.all(slots.map(async el => {
+    el.dataset.done = "1";
+    const v = byId[el.dataset.gphoto]; if (!v) return;
+    const r = await photoFor(v); if (!r || !el.isConnected) return;
+    const w = +el.dataset.w || 600;
+    const img = new Image(); img.alt = ""; img.loading = "lazy"; img.src = r.photo.getURI({ maxWidth: Math.min(w * 2, 1600) });
+    img.onload = () => el.classList.add("has-photo");
+    el.prepend(img);
+    const cr = document.createElement("span"); cr.className = "gattr";
+    cr.innerHTML = `Google Maps${r.by ? ` · ${r.byUri ? `<a href="${esc(r.byUri)}" target="_blank" rel="noopener">${esc(r.by)}</a>` : esc(r.by)}` : ""}`;
+    el.appendChild(cr);
+  }));
+}
+new MutationObserver(() => { clearTimeout(window.__hpHyd); window.__hpHyd = setTimeout(() => hydratePhotos(), 60); }).observe(document.getElementById("app"), { childList: true, subtree: true });
+
 /* ---------- routing ---------- */
 function parse(){
   const h = location.hash.replace(/^#\/?/, "");
@@ -75,7 +137,7 @@ const setTitle = t => document.title = t ? `${t} – Halfplate` : "Halfplate –
 const card = v => {
   const m = cheapest(v);
   return `<a class="card" href="#/place/${v.id}">
-    <div class="ph">${img(v.photo, 480, "")}</div>
+    <div class="ph">${vimg(v, 480)}</div>
     <span class="kicker">${esc(v.suburb)} · ${esc(v.cuisine)}</span>
     <h3>${esc(v.name)}</h3>
     <p>${mealLine(m)}. <b>${priceText(m)}</b>${m.full ? ` <span class="was">(full ${money(m.full)})</span>` : ""}</p>
@@ -205,7 +267,7 @@ function explore(r){
   if ($("#exReset")) $("#exReset").onclick = () => { location.hash = "#/explore"; };
   $("#exRows").innerHTML = res.length ? res.map(({ v, m }, i) => `
     <a class="row" href="#/place/${v.id}" data-id="${v.id}">
-      <div class="ph">${img(v.photo, 300)}<span class="n num">${i+1}</span></div>
+      <div class="ph">${vimg(v, 300)}<span class="n num">${i+1}</span></div>
       <div>
         <span class="kicker mute">${esc(v.suburb)} · ${esc(v.cuisine)}</span>
         <h2>${esc(v.name)}</h2>
@@ -220,9 +282,9 @@ function explore(r){
   });
   drawPins(res);
 }
-const tiles = () => L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-  maxZoom: 19, subdomains: "abcd",
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+const tiles = () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 });
 function initMap(){
   if (typeof L === "undefined") { map = null; return; }
@@ -259,7 +321,7 @@ function place(r){
   const revs = reviewsFor(v.id), s = score(v), fp = fromPrice(v);
   const q = encodeURIComponent(`${v.name} ${where(v)} VIC`);
   $("#app").innerHTML = `
-  <div class="hero">${img(v.photo, 1600, "")}<span class="example">Stock photo</span></div>
+  <div class="hero">${vimg(v, 1600, true)}</div>
   <div class="shell">
     <div class="place-top">
       <span class="kicker">${esc(v.suburb)} · ${esc(v.cuisine)}</span>
@@ -358,7 +420,7 @@ function list(r){
         <p>${esc(v.tip)}</p>
         <div class="order">Order: <b>${esc(m.name)}</b>${m.note ? ` (${esc(m.note.toLowerCase())})` : ""}${m.when ? ` · ${esc(m.when)}` : ""} · <b class="num">${priceText(m)}</b></div>
         <p class="fine">Source: ${srcLink(v)}</p></div>
-      <a class="ph" href="#/place/${v.id}">${img(v.photo, 680)}</a>
+      <a class="ph" href="#/place/${v.id}">${vimg(v, 680)}</a>
     </article>`; }).join("")}
   </div>`;
 }
@@ -369,7 +431,7 @@ function specials(){
   const deals = VENUES.flatMap(v => v.meals.filter(m => m.when && m.price != null).map(m => ({ v, m })));
   $("#app").innerHTML = `<div class="shell page">
     <div class="page-head"><span class="kicker">Deals</span><h1>Small-meal specials</h1><p class="dek">Day and time specials that suit a smaller appetite. Check the source before you go.</p></div>
-    ${deals.map(({ v, m }) => `<a class="deal" href="#/place/${v.id}">${img(v.photo, 400)}
+    ${deals.map(({ v, m }) => `<a class="deal" href="#/place/${v.id}"><span class="deal-ph">${vimg(v, 400)}</span>
       <div><span class="kicker mute">${esc(v.name)} · ${esc(v.suburb)}</span><h2>${esc(m.name)}</h2><p>${esc(m.when)}${m.note ? " · " + esc(m.note) : ""}</p></div>
       <div class="pr num">${money(m.price)}${m.full ? `<s>${money(m.full)}</s>` : ""}</div></a>`).join("")}
   </div>`;
@@ -589,7 +651,7 @@ function how(){
       <h2>Where listings come from</h2><p>Each place starts from its own menu, or a recent food guide that names a smaller option: a half serve, a small bowl, tacos sold singly, a lunch-size plate. Every listing links to its source and shows when we last checked it.</p>
       <h2>"To confirm"</h2><p>If a source says a small size exists but doesn't give the price, we say so rather than guess. Diners and restaurants fill the gaps.</p>
       <h2>Ratings</h2><p>Ratings come only from diners. They cover whether you could get a smaller meal, whether it was priced fairly, and how staff handled it.</p>
-      <h2>Photos</h2><p>Photos show the kind of food, not the venue itself, until venues send their own.</p>
+      <h2>Photos</h2><p>Restaurant photos come from Google Maps and are credited to the person who took them. Where there isn't one, we show the restaurant's name instead.</p>
       <h2>The fine print</h2><p>Prices and specials change. Check with the venue before you go. Halfplate is a food guide, not medical advice.</p>
     </div>
   </div>`;
