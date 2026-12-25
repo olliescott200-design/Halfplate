@@ -511,6 +511,7 @@ function add(r){
       <label class="hp" aria-hidden="true">Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
       <p class="form-err" id="addErr" hidden></p>
       <div><button class="btn dark" type="submit" id="addBtn">Send it in</button></div>
+      <p class="opt">We don't ask for your name or email. What you send is checked before anything is published. <a href="/how/#privacy">Privacy</a></p>
     </form>
   </div>`;
   $("#addForm").addEventListener("submit", async e => {
@@ -644,9 +645,11 @@ function how(){
       <h2>"To confirm"</h2><p>If a source says a small size exists but doesn't give the price, we say so rather than guess. Diners and restaurants fill the gaps.</p>
       <h2>Ratings</h2><p>Ratings come only from diners. They cover whether you could get a smaller meal, whether it was priced fairly, and how staff handled it.</p>
       <h2>Photos</h2><p>Restaurant photos come from Google Maps and are credited to the person who took them. Where there isn't one, we show the restaurant's name instead.</p>
+      <h2 id="privacy">Privacy</h2><p>We don't ask for your name or email, and there are no accounts, ads or tracking cookies. When you add a place, what you type (the restaurant, the dish, the price and any notes) is stored so we can check it. Only the details about the place and what you ordered are published; your notes are just for us. Reviews and ratings stay on your own device. Photos and the map come from Google Maps and OpenStreetMap, which see the usual web details, like your IP address, when they load. If you'd like something you sent removed, suggest an update on that place.</p>
       <h2>The fine print</h2><p>Prices and specials change. Check with the venue before you go. Halfplate is a food guide, not medical advice.</p>
     </div>
   </div>`;
+  if (location.hash === "#privacy") { $("#privacy").scrollIntoView(); scrollBy(0, -90); }
 }
 function notFound(){
   setTitle("Not found");
